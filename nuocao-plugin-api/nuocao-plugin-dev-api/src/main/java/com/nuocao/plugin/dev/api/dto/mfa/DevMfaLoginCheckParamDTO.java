@@ -14,8 +14,8 @@ public class DevMfaLoginCheckParamDTO implements Serializable {
     @ApiModelProperty("租户ID")
     private Long tenantId;
 
-    @ApiModelProperty("用户ID")
-    private Long userId;
+    @ApiModelProperty("绑定主体ID，登录场景为账号ID")
+    private Long ownerId;
 
     @ApiModelProperty("登录账号")
     private String username;
@@ -31,4 +31,7 @@ public class DevMfaLoginCheckParamDTO implements Serializable {
 
     @ApiModelProperty("客户端UserAgent")
     private String userAgent;
+
+    @ApiModelProperty("绑定主体类型：account / user，登录场景固定 account")
+    private String ownerType;
 }

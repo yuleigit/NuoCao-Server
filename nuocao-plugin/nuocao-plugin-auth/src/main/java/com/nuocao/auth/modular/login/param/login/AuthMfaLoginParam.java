@@ -4,7 +4,6 @@ import io.swagger.annotations.ApiModelProperty;
 import lombok.Getter;
 import lombok.Setter;
 import org.noear.solon.validation.annotation.NotBlank;
-import org.noear.solon.validation.annotation.NotNull;
 
 /**
  * 2FA 动态码登录验证参数
@@ -17,11 +16,7 @@ public class AuthMfaLoginParam {
     @NotBlank
     private String mfaReqId;
 
-    @ApiModelProperty(value = "用户ID", required = true, position = 2)
-    @NotNull
-    private Long userId;
-
-    @ApiModelProperty(value = "动态码", required = true, position = 3)
+    @ApiModelProperty(value = "动态码", required = true, position = 2)
     @NotBlank
     private String code;
 }

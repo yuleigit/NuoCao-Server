@@ -18,32 +18,34 @@ public interface DevMfaApi {
     DevMfaLoginCheckDTO checkLogin(DevMfaLoginCheckParamDTO param);
 
     /**
-     * 校验登录动态码，成功返回登录所需的用户与设备信息。
+     * 校验登录动态码，成功返回登录所需的账号与设备信息（用户信息由调用方在租户内重新解析）。
      */
-    DevMfaVerifyResultDTO verifyLogin(String mfaReqId, Long userId, String code, String ip, String userAgent);
+    DevMfaVerifyResultDTO verifyLogin(String mfaReqId, String code, String ip, String userAgent);
 
     /**
-     * 查询用户 2FA 状态。
+     * 查询绑定主体 2FA 状态。
      */
-    DevMfaStatusDTO getStatus(Long tenantId, Long userId);
+    DevMfaStatusDTO getStatus(Long tenantId, String ownerType, Long ownerId);
 
     /**
-     * 已登录用户发起绑定。
+     * 已登录主体发起绑定。
      */
-    DevMfaBindInitDTO beginBind(Long tenantId, Long userId, String username, String ip, String userAgent);
+    DevMfaBindInitDTO beginBind(Long tenantId, String ownerType, Long ownerId, String ownerName,
+                                String ip, String userAgent);
 
     /**
-     * 已登录用户确认绑定。
+     * 已登录主体确认绑定。
      */
-    void confirmBind(Long tenantId, Long userId, String bindId, String code, String ip, String userAgent);
+    void confirmBind(Long tenantId, String ownerType, Long ownerId, String bindId, String code,
+                     String ip, String userAgent);
 
     /**
      * 登录流程中未绑定用户发起绑定（凭 mfaReqId 免登录）。
      */
-    DevMfaBindInitDTO beginBindByLogin(String mfaReqId, Long userId, String ip, String userAgent);
+    DevMfaBindInitDTO beginBindByLogin(String mfaReqId, String ip, String userAgent);
 
     /**
      * 登录流程中未绑定用户确认绑定（凭 mfaReqId 免登录）。
      */
-    void confirmBindByLogin(String mfaReqId, Long userId, String bindId, String code, String ip, String userAgent);
+    void confirmBindByLogin(String mfaReqId, String bindId, String code, String ip, String userAgent);
 }

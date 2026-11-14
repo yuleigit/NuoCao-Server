@@ -41,12 +41,6 @@ public class AuthLoginResult {
     private String mfaReqId;
 
     /**
-     * 2FA 验证用户ID，与 mfaReqId 一起回传
-     */
-    @ApiModelProperty(value = "2FA验证用户ID")
-    private Long userId;
-
-    /**
      * mfaReqId 有效期（秒）
      */
     @ApiModelProperty(value = "2FA验证请求有效期（秒）")

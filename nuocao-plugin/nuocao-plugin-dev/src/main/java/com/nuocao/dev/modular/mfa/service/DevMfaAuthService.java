@@ -19,6 +19,7 @@ import com.nuocao.plugin.dev.api.dto.mfa.DevMfaLoginCheckParamDTO;
 import com.nuocao.plugin.dev.api.dto.mfa.DevMfaStatusDTO;
 import com.nuocao.plugin.dev.api.dto.mfa.DevMfaVerifyResultDTO;
 import com.nuocao.plugin.dev.api.enums.mfa.DevMfaEventEnum;
+import com.nuocao.plugin.dev.api.enums.mfa.DevMfaOwnerTypeEnum;
 import com.nuocao.plugin.dev.api.enums.mfa.DevMfaStatusEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.noear.solon.annotation.Component;
@@ -40,9 +41,6 @@ public class DevMfaAuthService {
 
     /** 登录 2FA 开关配置项 */
     private static final String CONFIG_KEY = "account_login_2fa_verify";
-
-    /** 当前只支持用户级绑定 */
-    private static final String OWNER_TYPE_USER = "user";
 
     private static final String REQ_CACHE_PREFIX = "auth-mfa:req:";
 
@@ -81,12 +79,14 @@ public class DevMfaAuthService {
             return result;
         }
 
-        DevMfa mfa = selectMfa(param.getTenantId(), param.getUserId());
+        String ownerType = requireOwnerType(param.getOwnerType());
+        Long ownerId = requireOwnerId(param.getOwnerId());
+        DevMfa mfa = selectMfa(param.getTenantId(), ownerType, ownerId);
         boolean active = mfa != null && Objects.equals(mfa.getStatus(), DevMfaStatusEnum.ACTIVE.getValue());
 
         if (active) {
             assertNotLocked(mfa);
-            String reqId = createChallenge(param, DevMfaChallenge.PURPOSE_VERIFY, null);
+            String reqId = createChallenge(param, ownerType, ownerId, DevMfaChallenge.PURPOSE_VERIFY, null);
             result.setNeedMfa(true);
             result.setMfaReqId(reqId);
             result.setExpiresIn(requestTtlSeconds());
@@ -95,9 +95,9 @@ public class DevMfaAuthService {
 
         // 未绑定或已失效：只有强制开启时才要求先绑定
         if (enforcement == NuoCaoMfaEnforcementEnum.REQUIRED) {
-            DevMfaBindInitDTO bind = doBeginBind(param.getTenantId(), param.getUserId(),
-                    resolveAccount(param.getUsername(), param.getUserId()), param.getIp(), param.getUserAgent());
-            String reqId = createChallenge(param, DevMfaChallenge.PURPOSE_BIND, bind.getBindId());
+            DevMfaBindInitDTO bind = doBeginBind(param.getTenantId(), ownerType, ownerId,
+                    resolveAccount(param.getUsername(), ownerId), param.getIp(), param.getUserAgent());
+            String reqId = createChallenge(param, ownerType, ownerId, DevMfaChallenge.PURPOSE_BIND, bind.getBindId());
             result.setNeedBindMfa(true);
             result.setMfaReqId(reqId);
             result.setExpiresIn(requestTtlSeconds());
@@ -110,16 +110,17 @@ public class DevMfaAuthService {
     }
 
     /**
-     * 校验登录动态码。成功返回签发 token 所需的用户与设备信息。
+     * 校验登录动态码。成功返回登录账号与设备信息，用户由调用方在租户内重新解析。
      */
-    public DevMfaVerifyResultDTO verifyLogin(String mfaReqId, Long userId, String code,
-                                             String ip, String userAgent) {
-        DevMfaChallenge challenge = requireChallenge(mfaReqId, userId);
+    public DevMfaVerifyResultDTO verifyLogin(String mfaReqId, String code, String ip, String userAgent) {
+        DevMfaChallenge challenge = requireChallenge(mfaReqId);
         if (!DevMfaChallenge.PURPOSE_VERIFY.equals(challenge.getPurpose())) {
             throw new CommonExceptionI18n("dev.mfa.req.invalid");
         }
 
-        DevMfa mfa = selectMfa(challenge.getTenantId(), userId);
+        String ownerType = requireOwnerType(challenge.getOwnerType());
+        Long ownerId = requireOwnerId(challenge.getOwnerId());
+        DevMfa mfa = selectMfa(challenge.getTenantId(), ownerType, ownerId);
         if (mfa == null || !Objects.equals(mfa.getStatus(), DevMfaStatusEnum.ACTIVE.getValue())) {
             throw new CommonExceptionI18n("dev.mfa.notBound");
         }
@@ -132,19 +133,18 @@ public class DevMfaAuthService {
         }
 
         int offset = (int) (matchedStep - TotpUtils.currentTimeStep(mfa.getPeriodSeconds()));
-        int updated = markUsed(challenge.getTenantId(), userId, matchedStep, offset);
+        int updated = markUsed(challenge.getTenantId(), ownerType, ownerId, matchedStep, offset);
         if (updated <= 0) {
             // 同一时间步已被使用：防重放
             throw new CommonExceptionI18n("dev.mfa.replay");
         }
 
         cacheUtils.remove(reqCacheKey(mfaReqId));
-        eventRecorder.record(challenge.getTenantId(), OWNER_TYPE_USER, userId, DevMfaEventEnum.VERIFY_OK,
+        eventRecorder.record(challenge.getTenantId(), ownerType, ownerId, DevMfaEventEnum.VERIFY_OK,
                 mfaReqId, "动态码验证通过", ip, userAgent);
 
         DevMfaVerifyResultDTO result = new DevMfaVerifyResultDTO();
         result.setTenantId(challenge.getTenantId());
-        result.setUserId(userId);
         result.setUsername(challenge.getUsername());
         result.setDevice(challenge.getDevice());
         result.setDeviceId(challenge.getDeviceId());
@@ -153,10 +153,10 @@ public class DevMfaAuthService {
     }
 
     /**
-     * 查询用户 2FA 状态。
+     * 查询绑定主体 2FA 状态。
      */
-    public DevMfaStatusDTO getStatus(Long tenantId, Long userId) {
-        DevMfa mfa = selectMfa(tenantId, userId);
+    public DevMfaStatusDTO getStatus(Long tenantId, String ownerType, Long ownerId) {
+        DevMfa mfa = selectMfa(tenantId, ownerType, ownerId);
         DevMfaStatusDTO result = new DevMfaStatusDTO();
         if (mfa == null) {
             result.setBound(false);
@@ -175,33 +175,34 @@ public class DevMfaAuthService {
     // ======================= 绑定 =======================
 
     /**
-     * 已登录用户发起绑定。
+     * 已登录主体发起绑定。
      */
     @Transaction
-    public DevMfaBindInitDTO beginBind(Long tenantId, Long userId, String username,
+    public DevMfaBindInitDTO beginBind(Long tenantId, String ownerType, Long ownerId, String ownerName,
                                        String ip, String userAgent) {
-        return doBeginBind(tenantId, userId, resolveAccount(username, userId), ip, userAgent);
+        return doBeginBind(tenantId, ownerType, ownerId, resolveAccount(ownerName, ownerId), ip, userAgent);
     }
 
     /**
-     * 已登录用户确认绑定。
+     * 已登录主体确认绑定。
      */
     @Transaction
-    public void confirmBind(Long tenantId, Long userId, String bindId, String code,
+    public void confirmBind(Long tenantId, String ownerType, Long ownerId, String bindId, String code,
                             String ip, String userAgent) {
-        doConfirmBind(tenantId, userId, resolveAccount(null, userId), bindId, code, ip, userAgent);
+        doConfirmBind(tenantId, ownerType, ownerId, resolveAccount(null, ownerId), bindId, code, ip, userAgent);
     }
 
     /**
      * 登录流程中未绑定用户发起绑定，凭 mfaReqId 免登录。
      */
-    public DevMfaBindInitDTO beginBindByLogin(String mfaReqId, Long userId, String ip, String userAgent) {
-        DevMfaChallenge challenge = requireChallenge(mfaReqId, userId);
+    public DevMfaBindInitDTO beginBindByLogin(String mfaReqId, String ip, String userAgent) {
+        DevMfaChallenge challenge = requireChallenge(mfaReqId);
         if (!DevMfaChallenge.PURPOSE_BIND.equals(challenge.getPurpose())) {
             throw new CommonExceptionI18n("dev.mfa.req.invalid");
         }
-        DevMfaBindInitDTO result = doBeginBind(challenge.getTenantId(), userId,
-                resolveAccount(challenge.getUsername(), userId), ip, userAgent);
+        DevMfaBindInitDTO result = doBeginBind(challenge.getTenantId(), challenge.getOwnerType(),
+                challenge.getOwnerId(), resolveAccount(challenge.getUsername(), challenge.getOwnerId()),
+                ip, userAgent);
         challenge.setBindId(result.getBindId());
         cacheUtils.setObject(reqCacheKey(mfaReqId), challenge, remainSeconds(challenge));
         return result;
@@ -211,22 +212,23 @@ public class DevMfaAuthService {
      * 登录流程中未绑定用户确认绑定，成功后前端必须回到登录页重新登录。
      */
     @Transaction
-    public void confirmBindByLogin(String mfaReqId, Long userId, String bindId, String code,
+    public void confirmBindByLogin(String mfaReqId, String bindId, String code,
                                    String ip, String userAgent) {
-        DevMfaChallenge challenge = requireChallenge(mfaReqId, userId);
+        DevMfaChallenge challenge = requireChallenge(mfaReqId);
         if (!DevMfaChallenge.PURPOSE_BIND.equals(challenge.getPurpose())) {
             throw new CommonExceptionI18n("dev.mfa.req.invalid");
         }
-        doConfirmBind(challenge.getTenantId(), userId, resolveAccount(challenge.getUsername(), userId),
-                bindId, code, ip, userAgent);
+        doConfirmBind(challenge.getTenantId(), challenge.getOwnerType(), challenge.getOwnerId(),
+                resolveAccount(challenge.getUsername(), challenge.getOwnerId()), bindId, code, ip, userAgent);
         cacheUtils.remove(reqCacheKey(mfaReqId));
     }
 
     // ======================= 内部实现 =======================
 
-    private DevMfaBindInitDTO doBeginBind(Long tenantId, Long userId, String account,
+    private DevMfaBindInitDTO doBeginBind(Long tenantId, String ownerType, Long ownerId, String account,
                                           String ip, String userAgent) {
-        DevMfa existing = selectMfa(tenantId, userId);
+        ownerType = requireOwnerType(ownerType);
+        DevMfa existing = selectMfa(tenantId, ownerType, ownerId);
         if (existing != null && Objects.equals(existing.getStatus(), DevMfaStatusEnum.ACTIVE.getValue())) {
             throw new CommonExceptionI18n("dev.mfa.alreadyBound");
         }
@@ -238,8 +240,8 @@ public class DevMfaAuthService {
 
         DevMfa mfa = new DevMfa();
         mfa.setTenantId(tenantId);
-        mfa.setOwnerType(OWNER_TYPE_USER);
-        mfa.setOwnerId(userId);
+        mfa.setOwnerType(ownerType);
+        mfa.setOwnerId(ownerId);
         mfa.setOwnerName(account);
         mfa.setSecretCipher(totpSecretCipher.encrypt(secret));
         mfa.setCipherVersion(totpSecretCipher.getActiveVersion());
@@ -251,7 +253,7 @@ public class DevMfaAuthService {
         mfa.setBindExpiresAt(bindExpiresAt);
         saveBinding(mfa);
 
-        eventRecorder.record(tenantId, OWNER_TYPE_USER, userId, DevMfaEventEnum.BIND_INIT,
+        eventRecorder.record(tenantId, ownerType, ownerId, DevMfaEventEnum.BIND_INIT,
                 bindId, "发起绑定", ip, userAgent);
 
         String otpauthUri = TotpUtils.buildOtpAuthUri(totp.getIssuer(), account, secret,
@@ -264,9 +266,10 @@ public class DevMfaAuthService {
         return result;
     }
 
-    private void doConfirmBind(Long tenantId, Long userId, String account, String bindId, String code,
+    private void doConfirmBind(Long tenantId, String ownerType, Long ownerId, String account, String bindId, String code,
                                String ip, String userAgent) {
-        DevMfa mfa = selectMfa(tenantId, userId);
+        ownerType = requireOwnerType(ownerType);
+        DevMfa mfa = selectMfa(tenantId, ownerType, ownerId);
         if (mfa == null || !Objects.equals(mfa.getStatus(), DevMfaStatusEnum.PENDING.getValue())
                 || !Objects.equals(mfa.getBindId(), bindId)) {
             throw new CommonExceptionI18n("dev.mfa.bind.notPending");
@@ -285,17 +288,17 @@ public class DevMfaAuthService {
         long matchedStep = verifyCode(mfa, code);
         if (matchedStep < 0) {
             cacheUtils.setObject(attemptKey, usedAttempts + 1, Math.max(1, remainSeconds(mfa.getBindExpiresAt())));
-            eventRecorder.record(tenantId, OWNER_TYPE_USER, userId, DevMfaEventEnum.BIND_FAIL,
+            eventRecorder.record(tenantId, ownerType, ownerId, DevMfaEventEnum.BIND_FAIL,
                     bindId, "绑定验证码校验失败", ip, userAgent);
             throw new CommonExceptionI18n("dev.mfa.code.error");
         }
 
-        int updated = activateBinding(tenantId, userId, bindId, matchedStep, account);
+        int updated = activateBinding(tenantId, ownerType, ownerId, bindId, matchedStep, account);
         if (updated <= 0) {
             throw new CommonExceptionI18n("dev.mfa.bind.expired");
         }
         cacheUtils.remove(attemptKey);
-        eventRecorder.record(tenantId, OWNER_TYPE_USER, userId, DevMfaEventEnum.BIND_CONFIRM,
+        eventRecorder.record(tenantId, ownerType, ownerId, DevMfaEventEnum.BIND_CONFIRM,
                 bindId, "绑定成功", ip, userAgent);
     }
 
@@ -307,7 +310,7 @@ public class DevMfaAuthService {
         try {
             secret = totpSecretCipher.decrypt(mfa.getSecretCipher());
         } catch (Exception e) {
-            log.error("解密 2FA secret 失败，tenantId={}, userId={}", mfa.getTenantId(), mfa.getOwnerId(), e);
+            log.error("解密 2FA secret 失败，tenantId={}, ownerId={}", mfa.getTenantId(), mfa.getOwnerId(), e);
             throw new CommonExceptionI18n("dev.mfa.data.error");
         }
         return TotpUtils.verify(secret, code, 0L,
@@ -328,8 +331,8 @@ public class DevMfaAuthService {
                 ? LocalDateTime.now().plus(mfaConfig.getTotp().getLockDuration())
                 : null;
 
-        incrementFailure(challenge.getTenantId(), challenge.getOwnerId(), maxAttempts, lockedUntil);
-        eventRecorder.record(challenge.getTenantId(), OWNER_TYPE_USER, challenge.getOwnerId(),
+        incrementFailure(challenge.getTenantId(), challenge.getOwnerType(), challenge.getOwnerId(), maxAttempts, lockedUntil);
+        eventRecorder.record(challenge.getTenantId(), challenge.getOwnerType(), challenge.getOwnerId(),
                 shouldLock ? DevMfaEventEnum.LOCKED : DevMfaEventEnum.VERIFY_FAIL,
                 challenge.getReqId(), shouldLock ? "连续失败次数过多，已锁定" : "动态码校验失败", ip, userAgent);
 
@@ -340,18 +343,18 @@ public class DevMfaAuthService {
         }
     }
 
-    private DevMfa selectMfa(Long tenantId, Long userId) {
+    private DevMfa selectMfa(Long tenantId, String ownerType, Long ownerId) {
         return devMfaMapper.selectOneByQuery(new QueryWrapper()
                 .eq(DevMfa::getTenantId, tenantId)
-                .eq(DevMfa::getOwnerType, OWNER_TYPE_USER)
-                .eq(DevMfa::getOwnerId, userId));
+                .eq(DevMfa::getOwnerType, requireOwnerType(ownerType))
+                .eq(DevMfa::getOwnerId, ownerId));
     }
 
     /**
      * 发起绑定时写入或覆盖绑定记录，保证同一用户只有一条记录。
      */
     private void saveBinding(DevMfa mfa) {
-        if (selectMfa(mfa.getTenantId(), mfa.getOwnerId()) == null) {
+        if (selectMfa(mfa.getTenantId(), mfa.getOwnerType(), mfa.getOwnerId()) == null) {
             mfa.setLastAcceptedStep(-1L);
             mfa.setClockOffsetSteps(0);
             mfa.setFailedAttempts(0);
@@ -387,7 +390,7 @@ public class DevMfaAuthService {
     /**
      * 绑定确认：只有 PENDING 且 bindId 匹配时才允许激活。
      */
-    private int activateBinding(Long tenantId, Long userId, String bindId, long step, String updateUser) {
+    private int activateBinding(Long tenantId, String ownerType, Long ownerId, String bindId, long step, String updateUser) {
         LocalDateTime now = LocalDateTime.now();
         boolean updated = UpdateChain.of(DevMfa.class)
                 .set(DevMfa::getStatus, DevMfaStatusEnum.ACTIVE.getValue())
@@ -401,8 +404,8 @@ public class DevMfaAuthService {
                 .set(DevMfa::getUpdateUser, updateUser)
                 .set(DevMfa::getUpdateTime, now)
                 .where(DevMfa::getTenantId).eq(tenantId)
-                .and(DevMfa::getOwnerType).eq(OWNER_TYPE_USER)
-                .and(DevMfa::getOwnerId).eq(userId)
+                .and(DevMfa::getOwnerType).eq(ownerType)
+                .and(DevMfa::getOwnerId).eq(ownerId)
                 .and(DevMfa::getStatus).eq(DevMfaStatusEnum.PENDING.getValue())
                 .and(DevMfa::getBindId).eq(bindId)
                 .update();
@@ -412,7 +415,7 @@ public class DevMfaAuthService {
     /**
      * 验证通过：last_accepted_step 单调递增，天然防重放。
      */
-    private int markUsed(Long tenantId, Long userId, long step, int offset) {
+    private int markUsed(Long tenantId, String ownerType, Long ownerId, long step, int offset) {
         LocalDateTime now = LocalDateTime.now();
         boolean updated = UpdateChain.of(DevMfa.class)
                 .set(DevMfa::getLastAcceptedStep, step)
@@ -422,8 +425,8 @@ public class DevMfaAuthService {
                 .set(DevMfa::getClockOffsetSteps, offset)
                 .set(DevMfa::getUpdateTime, now)
                 .where(DevMfa::getTenantId).eq(tenantId)
-                .and(DevMfa::getOwnerType).eq(OWNER_TYPE_USER)
-                .and(DevMfa::getOwnerId).eq(userId)
+                .and(DevMfa::getOwnerType).eq(ownerType)
+                .and(DevMfa::getOwnerId).eq(ownerId)
                 .and(DevMfa::getStatus).eq(DevMfaStatusEnum.ACTIVE.getValue())
                 .and(DevMfa::getLastAcceptedStep).lt(step)
                 .update();
@@ -433,9 +436,9 @@ public class DevMfaAuthService {
     /**
      * 验证失败计数，用失败次数做乐观锁避免并发覆盖，达到上限时锁定。
      */
-    private void incrementFailure(Long tenantId, Long userId, int maxAttempts, LocalDateTime lockedUntil) {
+    private void incrementFailure(Long tenantId, String ownerType, Long ownerId, int maxAttempts, LocalDateTime lockedUntil) {
         for (int i = 0; i < 3; i++) {
-            DevMfa current = selectMfa(tenantId, userId);
+            DevMfa current = selectMfa(tenantId, ownerType, ownerId);
             if (current == null) {
                 return;
             }
@@ -445,8 +448,8 @@ public class DevMfaAuthService {
                     .set(DevMfa::getLockedUntil, previous + 1 >= maxAttempts ? lockedUntil : current.getLockedUntil())
                     .set(DevMfa::getUpdateTime, LocalDateTime.now())
                     .where(DevMfa::getTenantId).eq(tenantId)
-                    .and(DevMfa::getOwnerType).eq(OWNER_TYPE_USER)
-                    .and(DevMfa::getOwnerId).eq(userId)
+                    .and(DevMfa::getOwnerType).eq(ownerType)
+                    .and(DevMfa::getOwnerId).eq(ownerId)
                     .and(DevMfa::getFailedAttempts).eq(previous)
                     .update();
             if (updated) {
@@ -455,12 +458,13 @@ public class DevMfaAuthService {
         }
     }
 
-    private String createChallenge(DevMfaLoginCheckParamDTO param, String purpose, String bindId) {
+    private String createChallenge(DevMfaLoginCheckParamDTO param, String ownerType, Long ownerId,
+                                   String purpose, String bindId) {
         DevMfaChallenge challenge = new DevMfaChallenge();
         challenge.setReqId(UUID.randomUUID().toString().replace("-", ""));
         challenge.setTenantId(param.getTenantId());
-        challenge.setOwnerType(OWNER_TYPE_USER);
-        challenge.setOwnerId(param.getUserId());
+        challenge.setOwnerType(requireOwnerType(ownerType));
+        challenge.setOwnerId(ownerId);
         challenge.setUsername(param.getUsername());
         challenge.setDevice(param.getDevice());
         challenge.setDeviceId(param.getDeviceId());
@@ -474,16 +478,13 @@ public class DevMfaAuthService {
         return challenge.getReqId();
     }
 
-    private DevMfaChallenge requireChallenge(String mfaReqId, Long userId) {
-        if (mfaReqId == null || mfaReqId.isBlank() || userId == null) {
+    private DevMfaChallenge requireChallenge(String mfaReqId) {
+        if (mfaReqId == null || mfaReqId.isBlank()) {
             throw new CommonExceptionI18n("dev.mfa.req.invalid");
         }
         DevMfaChallenge challenge = cacheUtils.get(reqCacheKey(mfaReqId), DevMfaChallenge.class);
         if (challenge == null) {
             throw new CommonExceptionI18n("dev.mfa.req.expired");
-        }
-        if (!Objects.equals(challenge.getOwnerId(), userId)) {
-            throw new CommonExceptionI18n("dev.mfa.req.invalid");
         }
         if (challenge.getExpireAt() <= System.currentTimeMillis()) {
             cacheUtils.remove(reqCacheKey(mfaReqId));
@@ -521,8 +522,22 @@ public class DevMfaAuthService {
         return REQ_CACHE_PREFIX + reqId;
     }
 
-    private String resolveAccount(String username, Long userId) {
-        return username == null || username.isBlank() ? String.valueOf(userId) : username;
+    private String resolveAccount(String username, Long ownerId) {
+        return username == null || username.isBlank() ? String.valueOf(ownerId) : username;
+    }
+
+    private String requireOwnerType(String ownerType) {
+        if (DevMfaOwnerTypeEnum.ofValue(ownerType) == null) {
+            throw new CommonExceptionI18n("dev.mfa.req.invalid");
+        }
+        return ownerType;
+    }
+
+    private Long requireOwnerId(Long ownerId) {
+        if (ownerId == null) {
+            throw new CommonExceptionI18n("dev.mfa.req.invalid");
+        }
+        return ownerId;
     }
 
     private int valueOrZero(Integer value) {

@@ -50,6 +50,7 @@ import com.nuocao.plugin.dev.api.DevSmsApi;
 import com.nuocao.plugin.dev.api.dto.mfa.DevMfaLoginCheckDTO;
 import com.nuocao.plugin.dev.api.dto.mfa.DevMfaLoginCheckParamDTO;
 import com.nuocao.plugin.dev.api.dto.mfa.DevMfaVerifyResultDTO;
+import com.nuocao.plugin.dev.api.enums.mfa.DevMfaOwnerTypeEnum;
 import org.noear.solon.annotation.Component;
 import org.noear.solon.annotation.Inject;
 
@@ -280,14 +281,13 @@ public class AuthAccountUserServiceImpl implements AuthAccountUserService {
         //账号密码登录时先做 2FA 校验：未通过前不签发 token
         if (checkPasswordHash != null) {
             DevMfaLoginCheckDTO mfaCheck = devMfaApi.checkLogin(
-                    buildMfaCheckParam(realLoginUser, userAccount, device, deviceId));
+                    buildMfaCheckParam(realLoginUser, accountInfoDTO.getId(), userAccount, device, deviceId));
             if (mfaCheck.isNeedMfa() || mfaCheck.isNeedBindMfa()) {
                 AuthLoginResult pending = new AuthLoginResult(realLoginUser.getTenantId());
                 pending.setUsername(userAccount);
                 pending.setNeedMfa(mfaCheck.isNeedMfa());
                 pending.setNeedBindMfa(mfaCheck.isNeedBindMfa());
                 pending.setMfaReqId(mfaCheck.getMfaReqId());
-                pending.setUserId(realLoginUser.getId());
                 pending.setMfaExpiresIn(mfaCheck.getExpiresIn());
                 pending.setBindId(mfaCheck.getBindId());
                 pending.setOtpauthUri(mfaCheck.getOtpauthUri());
@@ -317,14 +317,13 @@ public class AuthAccountUserServiceImpl implements AuthAccountUserService {
 
     @Override
     public AuthLoginResult doMfaLogin(AuthMfaLoginParam authMfaLoginParam) {
-        //1. 校验动态码，成功后返回挑战中记录的用户与设备信息
+        //1. 校验动态码，成功后返回挑战中记录的账号与设备信息
         DevMfaVerifyResultDTO verified = devMfaApi.verifyLogin(authMfaLoginParam.getMfaReqId(),
-                authMfaLoginParam.getUserId(), authMfaLoginParam.getCode(),
-                currentIp(), currentUserAgent());
+                authMfaLoginParam.getCode(), currentIp(), currentUserAgent());
 
-        //2. 在对应租户下重新加载用户，避免挑战数据被伪造
+        //2. 同一账号可能属于多个租户，在挑战记录的租户内重新解析登录用户
         SaUserLoginInfoDTO loginUser = TenantUtils.execute(verified.getTenantId(),
-                () -> userLoginApi.getUserById(verified.getUserId()));
+                () -> userLoginApi.getUserById(resolveTenantUserId(verified.getUsername(), verified.getTenantId())));
         CommonExceptionI18n.notNull(loginUser, "auth.login.account.tenant.disable", verified.getUsername());
         CommonExceptionI18n.isTrue(Boolean.TRUE.equals(loginUser.getEnabled()),
                 "auth.login.account.tenant.disable", verified.getUsername());
@@ -344,13 +343,33 @@ public class AuthAccountUserServiceImpl implements AuthAccountUserService {
     }
 
     /**
+     * 在指定租户内解析要登录的用户，规则与账号密码登录一致：启用状态 + 最近登录优先。
+     */
+    private Long resolveTenantUserId(String userAccount, Long tenantId) {
+        List<AuthLoginUserDTO> userList = userLoginApi.getAllTenantUserByAccount(userAccount).stream()
+                .filter(o -> tenantId.equals(o.getTenantId()))
+                .collect(Collectors.toList());
+        userList.sort(Comparator.comparing(
+                AuthLoginUserDTO::getLatestLoginTime,
+                Comparator.nullsFirst(Comparator.reverseOrder())
+        ));
+        AuthLoginUserDTO loginUser = userList.stream()
+                .filter(o -> o.getStatus().equals(CommonEnableStatusEnum.ENABLE.getValue()))
+                .findFirst().orElse(null);
+        CommonExceptionI18n.notNull(loginUser, "auth.login.account.tenant.disable", userAccount);
+        return loginUser.getId();
+    }
+
+    /**
      * 构造 2FA 策略检查参数
      */
-    private DevMfaLoginCheckParamDTO buildMfaCheckParam(AuthLoginUserDTO realLoginUser, String userAccount,
+    private DevMfaLoginCheckParamDTO buildMfaCheckParam(AuthLoginUserDTO realLoginUser, Long accountId, String userAccount,
                                                         String device, String deviceId) {
         DevMfaLoginCheckParamDTO param = new DevMfaLoginCheckParamDTO();
         param.setTenantId(realLoginUser.getTenantId());
-        param.setUserId(realLoginUser.getId());
+        // 登录凭证是账号（sys_account），2FA 绑定同样挂在账号级
+        param.setOwnerType(DevMfaOwnerTypeEnum.ACCOUNT.getValue());
+        param.setOwnerId(accountId);
         param.setUsername(userAccount);
         param.setDevice(device);
         param.setDeviceId(deviceId);

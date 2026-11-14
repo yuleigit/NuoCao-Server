@@ -25,36 +25,35 @@ public class DevMfaApiProvider implements DevMfaApi {
     }
 
     @Override
-    public DevMfaVerifyResultDTO verifyLogin(String mfaReqId, Long userId, String code,
-                                             String ip, String userAgent) {
-        return devMfaAuthService.verifyLogin(mfaReqId, userId, code, ip, userAgent);
+    public DevMfaVerifyResultDTO verifyLogin(String mfaReqId, String code, String ip, String userAgent) {
+        return devMfaAuthService.verifyLogin(mfaReqId, code, ip, userAgent);
     }
 
     @Override
-    public DevMfaStatusDTO getStatus(Long tenantId, Long userId) {
-        return devMfaAuthService.getStatus(tenantId, userId);
+    public DevMfaStatusDTO getStatus(Long tenantId, String ownerType, Long ownerId) {
+        return devMfaAuthService.getStatus(tenantId, ownerType, ownerId);
     }
 
     @Override
-    public DevMfaBindInitDTO beginBind(Long tenantId, Long userId, String username,
+    public DevMfaBindInitDTO beginBind(Long tenantId, String ownerType, Long ownerId, String ownerName,
                                        String ip, String userAgent) {
-        return devMfaAuthService.beginBind(tenantId, userId, username, ip, userAgent);
+        return devMfaAuthService.beginBind(tenantId, ownerType, ownerId, ownerName, ip, userAgent);
     }
 
     @Override
-    public void confirmBind(Long tenantId, Long userId, String bindId, String code,
+    public void confirmBind(Long tenantId, String ownerType, Long ownerId, String bindId, String code,
                             String ip, String userAgent) {
-        devMfaAuthService.confirmBind(tenantId, userId, bindId, code, ip, userAgent);
+        devMfaAuthService.confirmBind(tenantId, ownerType, ownerId, bindId, code, ip, userAgent);
     }
 
     @Override
-    public DevMfaBindInitDTO beginBindByLogin(String mfaReqId, Long userId, String ip, String userAgent) {
-        return devMfaAuthService.beginBindByLogin(mfaReqId, userId, ip, userAgent);
+    public DevMfaBindInitDTO beginBindByLogin(String mfaReqId, String ip, String userAgent) {
+        return devMfaAuthService.beginBindByLogin(mfaReqId, ip, userAgent);
     }
 
     @Override
-    public void confirmBindByLogin(String mfaReqId, Long userId, String bindId, String code,
+    public void confirmBindByLogin(String mfaReqId, String bindId, String code,
                                    String ip, String userAgent) {
-        devMfaAuthService.confirmBindByLogin(mfaReqId, userId, bindId, code, ip, userAgent);
+        devMfaAuthService.confirmBindByLogin(mfaReqId, bindId, code, ip, userAgent);
     }
 }

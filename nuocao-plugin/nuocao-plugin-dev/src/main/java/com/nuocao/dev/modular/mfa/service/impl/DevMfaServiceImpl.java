@@ -17,6 +17,7 @@ import com.nuocao.dev.modular.mfa.result.DevMfaPageResult;
 import com.nuocao.dev.modular.mfa.service.DevMfaEventRecorder;
 import com.nuocao.dev.modular.mfa.service.DevMfaService;
 import com.nuocao.plugin.dev.api.enums.mfa.DevMfaEventEnum;
+import com.nuocao.plugin.dev.api.enums.mfa.DevMfaOwnerTypeEnum;
 import com.nuocao.plugin.dev.api.enums.mfa.DevMfaStatusEnum;
 import org.noear.solon.annotation.Component;
 import org.noear.solon.annotation.Inject;
@@ -29,8 +30,6 @@ import java.time.LocalDateTime;
 @Component
 public class DevMfaServiceImpl implements DevMfaService {
 
-    private static final String OWNER_TYPE_USER = "user";
-
     @Inject
     private DevMfaMapper devMfaMapper;
 
@@ -42,7 +41,7 @@ public class DevMfaServiceImpl implements DevMfaService {
         Long tenantId = param.getTenantId() != null ? param.getTenantId() : TenantUtils.currentTenantId();
         LambdaQueryWrapperX<DevMfa> query = new LambdaQueryWrapperX<>();
         query.eqIfPresent(DevMfa::getTenantId, tenantId)
-                .eqX(DevMfa::getOwnerType, StrUtil.isBlank(param.getOwnerType()) ? OWNER_TYPE_USER : param.getOwnerType())
+                .eqIfPresent(DevMfa::getOwnerType, param.getOwnerType())
                 .eqIfPresent(DevMfa::getOwnerId, param.getOwnerId())
                 .likeIfPresent(DevMfa::getOwnerName, param.getOwnerName())
                 .eqIfPresent(DevMfa::getStatus, param.getStatus())
@@ -125,7 +124,10 @@ public class DevMfaServiceImpl implements DevMfaService {
     }
 
     private String ownerType(String ownerType) {
-        return StrUtil.isBlank(ownerType) ? OWNER_TYPE_USER : ownerType;
+        if (DevMfaOwnerTypeEnum.ofValue(ownerType) == null) {
+            throw new CommonExceptionI18n("dev.mfa.req.invalid");
+        }
+        return ownerType;
     }
 
     private Long tenantId(Long tenantId) {

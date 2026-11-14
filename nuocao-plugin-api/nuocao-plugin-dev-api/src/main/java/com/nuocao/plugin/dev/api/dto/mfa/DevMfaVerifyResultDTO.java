@@ -14,9 +14,6 @@ public class DevMfaVerifyResultDTO implements Serializable {
     @ApiModelProperty("租户ID")
     private Long tenantId;
 
-    @ApiModelProperty("用户ID")
-    private Long userId;
-
     @ApiModelProperty("登录账号")
     private String username;
 

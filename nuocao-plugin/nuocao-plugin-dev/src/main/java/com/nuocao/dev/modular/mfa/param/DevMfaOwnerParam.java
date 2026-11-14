@@ -4,6 +4,8 @@ import io.swagger.annotations.ApiModelProperty;
 import lombok.Getter;
 import lombok.Setter;
 
+import org.noear.solon.validation.annotation.NotBlank;
+
 import javax.validation.constraints.NotNull;
 
 /**
@@ -17,10 +19,11 @@ public class DevMfaOwnerParam {
     @NotNull(message = "租户ID不能为空")
     private Long tenantId;
 
-    @ApiModelProperty(value = "绑定主体类型", notes = "默认 user")
+    @ApiModelProperty(value = "绑定主体类型（account / user）", required = true)
+    @NotBlank(message = "绑定主体类型不能为空")
     private String ownerType;
 
-    @ApiModelProperty(value = "用户ID", required = true)
-    @NotNull(message = "用户ID不能为空")
+    @ApiModelProperty(value = "绑定主体ID", required = true)
+    @NotNull(message = "绑定主体ID不能为空")
     private Long ownerId;
 }

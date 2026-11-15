@@ -1,8 +1,8 @@
 # 糯草管理系统（NuoCao）
 
 基于 Java + Solon 的轻量级多租户后台管理框架，专注「快速落地」：内置租户隔离、国密加密、权限扩展、双重验证、代码生成、站内信与多语言，模块按插件拆分，可按需裁剪。
-
-- 前端仓库：[element-plus-admin-mini（nuocao 分支）](https://github.com/admin-mini/element-plus-admin-mini/tree/nuocao)
+__
+__- 前端仓库：[element-plus-admin-mini（nuocao 分支）](https://github.com/admin-mini/element-plus-admin-mini/tree/nuocao)
 
 ---
 

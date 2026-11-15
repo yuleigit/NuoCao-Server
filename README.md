@@ -1,6 +1,6 @@
 # 糯草管理系统（NuoCao）
 
-基于 Java + Solon 的轻量级多租户后台管理框架，专注「快速落地」：内置租户隔离、国密加密、权限扩展、站内信与多语言，模块按插件拆分，可按需裁剪。
+基于 Java + Solon 的轻量级多租户后台管理框架，专注「快速落地」：内置租户隔离、国密加密、权限扩展、双重验证、代码生成、站内信与多语言，模块按插件拆分，可按需裁剪。
 
 - 前端仓库：[element-plus-admin-mini（nuocao 分支）](https://github.com/admin-mini/element-plus-admin-mini/tree/nuocao)
 
@@ -64,6 +64,26 @@ tenant:
 ### 7. 分层插件化架构
 
 模块之间通过 API 层解耦，业务模块可插拔，便于按需裁剪与独立二开。
+
+### 8. 双重验证（2FA / TOTP）
+
+基于 TOTP（RFC 6238）的动态码二次验证，登录时先校验账号密码，通过后再校验动态码，**动态码验证成功才签发 token**，避免「密码正确即登录」的单点风险。
+
+- **三档策略**：`dev_config` 中的 `account_login_2fa_verify` 可配置 `0` 关闭、`1` 可选（用户自行决定是否绑定）、`2` 强制（未绑定则登录时引导绑定）
+- **种子安全**：TOTP 种子使用 AES-256-GCM 信封加密落库（`sys_mfa.secret_cipher`），不保存明文，也不下发到前端
+- **抗暴力破解**：动态码有效期 30 秒、生成挑战 5 分钟内有效，失败次数累计触发锁定，同一时间窗口动态码不可重放
+- **两种绑定入口**：登录流程内直接引导扫码绑定，或登录后在「个人中心」主动绑定/解绑，二维码由后端基于 ZXing 生成
+- **主体解耦**：绑定关系以 `(tenant_id, owner_type, owner_id)` 定位，`owner_type` 支持 `account`（登录账号）与 `user`（租户用户）
+- **运维与审计**：绑定管理支持重置失败次数/解锁、失效绑定、删除绑定；所有操作写入 `sys_mfa_event` 审计事件，权限码 `sys:mfa:*`、`sys:mfaEvent:query`
+
+### 9. 代码生成器
+
+从数据库表结构一键生成前后端 CRUD 代码，减少重复劳动。
+
+- **表管理**：从数据库导入表，维护表信息与字段配置（Java 类型、查询方式、列表/表单展示、校验与字典等）
+- **模板渲染**：基于 Beetl 模板（`template/java`、`template/web`、`template/sql`）生成 Entity、Controller、Service、ServiceImpl、Mapper、Mapper.xml、Param、Result，以及前端 `api.js`、`index.vue`、`form.vue`
+- **三种产出**：在线预览生成内容、打包下载 zip、或直接生成到本地项目目录
+- **菜单 SQL**：同步生成菜单与按钮权限 SQL，导入即可在系统菜单中使用
 
 ---
 
@@ -189,10 +209,9 @@ nuocao.ip2region:
 
 ## 下一步开发计划
 
-1. 代码生成器
-2. 字段颗粒度权限授权机制
-3. WebSocket 支持
-4. MQ 服务抽象（消息队列，支持 Redis / RocketMQ）
+1. 字段颗粒度权限授权机制
+2. WebSocket 支持
+3. MQ 服务抽象（消息队列，支持 Redis / RocketMQ）
 
 ---
 
@@ -200,3 +219,33 @@ nuocao.ip2region:
 
 - Snowy-Lite：<https://gitee.com/xiaonuoadmin/snowy-lite>
 - 前端 element-plus-admin-mini：<https://github.com/admin-mini/element-plus-admin-mini/tree/nuocao>
+
+---
+
+## 截图预览
+
+| 登录页 | 双重验证（2FA） |
+| --- | --- |
+| ![登录页](docs/images/login.jpg)  | ![双重验证](docs/images/mfa-verify.jpg) |
+
+| 工作台 | 用户管理 |
+| --- | --- |
+| ![工作台](docs/images/dashboard.jpg) | ![用户管理](docs/images/user.jpg) |
+
+| 权限管理 | 菜单设置 |
+| --- | --- |
+| ![权限管理](docs/images/permission.jpg) | ![菜单设置](docs/images/menu.jpg) |
+
+| 2FA 绑定管理 | 代码生成 |
+| --- | --- |
+| ![2FA 绑定管理](docs/images/mfa-admin.jpg) | ![代码生成](docs/images/gen.jpg) |
+
+| 系统配置 | 短信场景配置 |
+| --- | --- |
+| ![系统配置](docs/images/settings.jpg) | ![短信场景配置](docs/images/sms-settings.jpg) |
+
+| 系统日志 | 文件管理 |
+| --- | --- |
+| ![系统日志](docs/images/logs.jpg) | ![文件管理](docs/images/file-admin.jpg) |
+
+

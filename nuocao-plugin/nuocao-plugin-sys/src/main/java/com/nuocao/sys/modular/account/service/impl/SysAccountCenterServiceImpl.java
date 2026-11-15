@@ -12,11 +12,11 @@ import com.nuocao.common.pojo.KeyValue;
 import com.nuocao.common.utils.CryptUtils;
 import com.nuocao.common.utils.StringUtils;
 import com.nuocao.common.utils.http.RequestUtils;
-import com.nuocao.plugin.dev.api.DevMfaApi;
+import com.nuocao.sys.api.SysMfaApi;
 import com.nuocao.plugin.dev.api.DevSmsApi;
-import com.nuocao.plugin.dev.api.dto.mfa.DevMfaBindInitDTO;
-import com.nuocao.plugin.dev.api.dto.mfa.DevMfaStatusDTO;
-import com.nuocao.plugin.dev.api.enums.mfa.DevMfaOwnerTypeEnum;
+import com.nuocao.sys.api.dto.mfa.SysMfaBindInitDTO;
+import com.nuocao.sys.api.dto.mfa.SysMfaStatusDTO;
+import com.nuocao.sys.api.enums.mfa.SysMfaOwnerTypeEnum;
 import com.nuocao.plugin.dev.api.enums.DevConfigSceneEnum;
 import com.nuocao.sys.modular.account.entity.SysAccount;
 import com.nuocao.sys.modular.account.param.*;
@@ -42,7 +42,7 @@ public class SysAccountCenterServiceImpl implements SysAccountCenterService {
     @Inject
     private DevSmsApi devSmsApi;
     @Inject
-    private DevMfaApi devMfaApi;
+    private SysMfaApi sysMfaApi;
 
 
     @Override
@@ -137,36 +137,36 @@ public class SysAccountCenterServiceImpl implements SysAccountCenterService {
     }
 
     @Override
-    public DevMfaStatusDTO mfaStatus() {
+    public SysMfaStatusDTO mfaStatus() {
         SysAccount account = validatedAccountByUserLogin();
-        return devMfaApi.getStatus(currentLoginUser().getTenantId(),
-                DevMfaOwnerTypeEnum.ACCOUNT.getValue(), account.getId());
+        return sysMfaApi.getStatus(currentLoginUser().getTenantId(),
+                SysMfaOwnerTypeEnum.ACCOUNT.getValue(), account.getId());
     }
 
     @Override
-    public DevMfaBindInitDTO mfaBindInit() {
+    public SysMfaBindInitDTO mfaBindInit() {
         SysAccount account = validatedAccountByUserLogin();
-        return devMfaApi.beginBind(currentLoginUser().getTenantId(),
-                DevMfaOwnerTypeEnum.ACCOUNT.getValue(), account.getId(), account.getUsername(),
+        return sysMfaApi.beginBind(currentLoginUser().getTenantId(),
+                SysMfaOwnerTypeEnum.ACCOUNT.getValue(), account.getId(), account.getUsername(),
                 currentIp(), currentUserAgent());
     }
 
     @Override
     public void mfaBindConfirm(SysAccountMfaBindConfirmParam param) {
         SysAccount account = validatedAccountByUserLogin();
-        devMfaApi.confirmBind(currentLoginUser().getTenantId(),
-                DevMfaOwnerTypeEnum.ACCOUNT.getValue(), account.getId(), param.getBindId(), param.getCode(),
+        sysMfaApi.confirmBind(currentLoginUser().getTenantId(),
+                SysMfaOwnerTypeEnum.ACCOUNT.getValue(), account.getId(), param.getBindId(), param.getCode(),
                 currentIp(), currentUserAgent());
     }
 
     @Override
-    public DevMfaBindInitDTO mfaBindInitByLogin(SysAccountMfaBindLoginParam param) {
-        return devMfaApi.beginBindByLogin(param.getMfaReqId(), currentIp(), currentUserAgent());
+    public SysMfaBindInitDTO mfaBindInitByLogin(SysAccountMfaBindLoginParam param) {
+        return sysMfaApi.beginBindByLogin(param.getMfaReqId(), currentIp(), currentUserAgent());
     }
 
     @Override
     public void mfaBindConfirmByLogin(SysAccountMfaBindLoginConfirmParam param) {
-        devMfaApi.confirmBindByLogin(param.getMfaReqId(), param.getBindId(), param.getCode(),
+        sysMfaApi.confirmBindByLogin(param.getMfaReqId(), param.getBindId(), param.getCode(),
                 currentIp(), currentUserAgent());
     }
 

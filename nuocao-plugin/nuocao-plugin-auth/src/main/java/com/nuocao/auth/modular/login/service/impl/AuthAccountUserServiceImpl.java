@@ -45,12 +45,12 @@ import com.nuocao.sys.api.SysAccountApi;
 import com.nuocao.sys.api.SysTenantApi;
 import com.nuocao.plugin.dev.api.DevConfigApi;
 import com.nuocao.plugin.dev.api.DevEmailApi;
-import com.nuocao.plugin.dev.api.DevMfaApi;
+import com.nuocao.sys.api.SysMfaApi;
 import com.nuocao.plugin.dev.api.DevSmsApi;
-import com.nuocao.plugin.dev.api.dto.mfa.DevMfaLoginCheckDTO;
-import com.nuocao.plugin.dev.api.dto.mfa.DevMfaLoginCheckParamDTO;
-import com.nuocao.plugin.dev.api.dto.mfa.DevMfaVerifyResultDTO;
-import com.nuocao.plugin.dev.api.enums.mfa.DevMfaOwnerTypeEnum;
+import com.nuocao.sys.api.dto.mfa.SysMfaLoginCheckDTO;
+import com.nuocao.sys.api.dto.mfa.SysMfaLoginCheckParamDTO;
+import com.nuocao.sys.api.dto.mfa.SysMfaVerifyResultDTO;
+import com.nuocao.sys.api.enums.mfa.SysMfaOwnerTypeEnum;
 import org.noear.solon.annotation.Component;
 import org.noear.solon.annotation.Inject;
 
@@ -97,7 +97,7 @@ public class AuthAccountUserServiceImpl implements AuthAccountUserService {
     private DevEmailApi devEmailApi;
 
     @Inject
-    private DevMfaApi devMfaApi;
+    private SysMfaApi sysMfaApi;
 
     @Inject
     private CacheUtils cacheUtils;
@@ -280,7 +280,7 @@ public class AuthAccountUserServiceImpl implements AuthAccountUserService {
 
         //账号密码登录时先做 2FA 校验：未通过前不签发 token
         if (checkPasswordHash != null) {
-            DevMfaLoginCheckDTO mfaCheck = devMfaApi.checkLogin(
+            SysMfaLoginCheckDTO mfaCheck = sysMfaApi.checkLogin(
                     buildMfaCheckParam(realLoginUser, accountInfoDTO.getId(), userAccount, device, deviceId));
             if (mfaCheck.isNeedMfa() || mfaCheck.isNeedBindMfa()) {
                 AuthLoginResult pending = new AuthLoginResult(realLoginUser.getTenantId());
@@ -318,7 +318,7 @@ public class AuthAccountUserServiceImpl implements AuthAccountUserService {
     @Override
     public AuthLoginResult doMfaLogin(AuthMfaLoginParam authMfaLoginParam) {
         //1. 校验动态码，成功后返回挑战中记录的账号与设备信息
-        DevMfaVerifyResultDTO verified = devMfaApi.verifyLogin(authMfaLoginParam.getMfaReqId(),
+        SysMfaVerifyResultDTO verified = sysMfaApi.verifyLogin(authMfaLoginParam.getMfaReqId(),
                 authMfaLoginParam.getCode(), currentIp(), currentUserAgent());
 
         //2. 同一账号可能属于多个租户，在挑战记录的租户内重新解析登录用户
@@ -363,12 +363,12 @@ public class AuthAccountUserServiceImpl implements AuthAccountUserService {
     /**
      * 构造 2FA 策略检查参数
      */
-    private DevMfaLoginCheckParamDTO buildMfaCheckParam(AuthLoginUserDTO realLoginUser, Long accountId, String userAccount,
+    private SysMfaLoginCheckParamDTO buildMfaCheckParam(AuthLoginUserDTO realLoginUser, Long accountId, String userAccount,
                                                         String device, String deviceId) {
-        DevMfaLoginCheckParamDTO param = new DevMfaLoginCheckParamDTO();
+        SysMfaLoginCheckParamDTO param = new SysMfaLoginCheckParamDTO();
         param.setTenantId(realLoginUser.getTenantId());
         // 登录凭证是账号（sys_account），2FA 绑定同样挂在账号级
-        param.setOwnerType(DevMfaOwnerTypeEnum.ACCOUNT.getValue());
+        param.setOwnerType(SysMfaOwnerTypeEnum.ACCOUNT.getValue());
         param.setOwnerId(accountId);
         param.setUsername(userAccount);
         param.setDevice(device);

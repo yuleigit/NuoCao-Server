@@ -5,8 +5,8 @@ import com.nuocao.common.page.CommonPicValidCodeResult;
 import com.nuocao.common.pojo.CommonResult;
 import com.nuocao.common.utils.DesensitizationUtils;
 import com.nuocao.data.access.tenant.annotation.TenantIgnore;
-import com.nuocao.plugin.dev.api.dto.mfa.DevMfaBindInitDTO;
-import com.nuocao.plugin.dev.api.dto.mfa.DevMfaStatusDTO;
+import com.nuocao.sys.api.dto.mfa.SysMfaBindInitDTO;
+import com.nuocao.sys.api.dto.mfa.SysMfaStatusDTO;
 import com.nuocao.sys.modular.account.param.*;
 import com.nuocao.sys.modular.account.result.SysAccountDetailResult;
 import com.nuocao.sys.modular.account.service.SysAccountCenterService;
@@ -84,14 +84,14 @@ public class SysAccountCenterController {
     @ApiOperation("获取当前用户2FA状态")
     @Get
     @Mapping("/sys/accountCenter/mfa/status")
-    public CommonResult<DevMfaStatusDTO> mfaStatus() {
+    public CommonResult<SysMfaStatusDTO> mfaStatus() {
         return CommonResult.data(accountCenterService.mfaStatus());
     }
 
     @ApiOperation("发起2FA绑定")
     @Post
     @Mapping("/sys/accountCenter/mfa/bindInit")
-    public CommonResult<DevMfaBindInitDTO> mfaBindInit() {
+    public CommonResult<SysMfaBindInitDTO> mfaBindInit() {
         return CommonResult.data(accountCenterService.mfaBindInit());
     }
 
@@ -111,7 +111,7 @@ public class SysAccountCenterController {
     @PermitAll
     @TenantIgnore
     @Mapping("/sys/accountCenter/mfa/bindInitByLogin")
-    public CommonResult<DevMfaBindInitDTO> mfaBindInitByLogin(@Validated SysAccountMfaBindLoginParam param) {
+    public CommonResult<SysMfaBindInitDTO> mfaBindInitByLogin(@Validated SysAccountMfaBindLoginParam param) {
         return CommonResult.data(accountCenterService.mfaBindInitByLogin(param));
     }
 

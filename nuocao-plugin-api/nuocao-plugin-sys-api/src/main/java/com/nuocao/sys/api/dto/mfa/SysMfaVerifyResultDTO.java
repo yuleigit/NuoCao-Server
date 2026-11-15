@@ -1,0 +1,28 @@
+package com.nuocao.sys.api.dto.mfa;
+
+import io.swagger.annotations.ApiModelProperty;
+import lombok.Data;
+
+import java.io.Serializable;
+
+/**
+ * 动态码验证成功结果
+ */
+@Data
+public class SysMfaVerifyResultDTO implements Serializable {
+
+    @ApiModelProperty("租户ID")
+    private Long tenantId;
+
+    @ApiModelProperty("登录账号")
+    private String username;
+
+    @ApiModelProperty("登录设备")
+    private String device;
+
+    @ApiModelProperty("登录设备ID")
+    private String deviceId;
+
+    @ApiModelProperty("命中的时间步")
+    private long matchedStep;
+}

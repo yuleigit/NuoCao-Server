@@ -22,6 +22,8 @@
         <module>nuocao-plugin-gen</module>
         <!-- 开发工具插件 -->
         <module>nuocao-plugin-dev</module>
+        <!-- WebSocket 示例插件 -->
+        <module>nuocao-plugin-ws</module>
     </modules>
 
 </project>

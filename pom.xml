@@ -87,6 +87,8 @@
     <modules>
         <!-- 基础工具模块 -->
         <module>nuocao-common</module>
+        <!-- WebSocket 通信模块 -->
+        <module>nuocao-websocket</module>
         <!-- 功能插件模块 -->
         <module>nuocao-plugin</module>
         <!--功能插件api接口模块 -->
@@ -133,6 +135,13 @@
             <dependency>
                 <groupId>com.nuocao</groupId>
                 <artifactId>nuocao-data-access</artifactId>
+                <version>${nuocao.version}</version>
+            </dependency>
+
+            <!-- nuocao-websocket -->
+            <dependency>
+                <groupId>com.nuocao</groupId>
+                <artifactId>nuocao-websocket</artifactId>
                 <version>${nuocao.version}</version>
             </dependency>
 
@@ -187,6 +196,13 @@
             <dependency>
                 <groupId>com.nuocao</groupId>
                 <artifactId>nuocao-plugin-sys</artifactId>
+                <version>${nuocao.version}</version>
+            </dependency>
+
+            <!-- nuocao-plugin-ws -->
+            <dependency>
+                <groupId>com.nuocao</groupId>
+                <artifactId>nuocao-plugin-ws</artifactId>
                 <version>${nuocao.version}</version>
             </dependency>
 

@@ -146,6 +146,38 @@ nuocao.crypt:
   sm4Iv: "a5008cd4ad6e50c02b38a36f7d661b77"
 
 #########################################
+# WebSocket 配置
+#########################################
+# 所有项均有默认值，可整段省略。监听器继承 AbstractWsListener 并标注 @Component 自动注册。
+# 默认所有监听器都挂在 default 端点（/ws），前端一条连接靠消息 type 分流；
+# 只有需要独立超时/心跳/鉴权的业务，才在 endpoints 下新增端点。
+nuocao.websocket:
+  enable: true
+  idle-timeout: 90s
+  ping-interval: 25s
+  max-message-size: 800kb
+  # local：单机，直接投递本地会话
+  # redis：多节点，通过 Redis 频道把消息广播给所有节点，各节点只投递自己的连接
+  sender-type: local
+  auth:
+    enable: true
+    token-param: token
+    client-param: client
+  endpoints:
+    # 默认端点，不重写 endpoints() 的监听器都挂在这里
+    default:
+      path: /ws
+      # 需要多节点下发时按端点开启，未配置则继承上面的根配置
+      # sender-type: redis
+    # 自定义端点：监听器重写 endpoints() 返回 "demo" 即绑定到 /ws/demo，与 default 完全隔离
+    demo:
+      path: /ws/demo
+      # 端点级配置，不写则继承上面的根配置
+      # idle-timeout: 180s
+      # ping-interval: 30s
+
+
+#########################################
 # ip2region 离线 IP 归属地配置
 #########################################
 # 说明：ip2region_v4.xdb（约 11MB）+ ip2region_v6.xdb（约 37MB）合计约 48MB，不再打进 jar，

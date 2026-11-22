@@ -186,6 +186,19 @@ public class JsonUtils {
         }
     }
 
+    /**
+     * 将 JsonNode 转换为指定类型的对象，用于已解析树的一次映射
+     */
+    public static <T> T treeToValue(JsonNode node, Class<T> clazz) {
+        try {
+            return objectMapper.treeToValue(node, clazz);
+        } catch (IOException e) {
+            log.error("json tree to value err,node:{}", node, e);
+            throw new RuntimeException(e);
+        }
+    }
+
+
     public static JsonNode parseTree(byte[] text) {
         try {
             return objectMapper.readTree(text);

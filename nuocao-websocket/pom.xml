@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.nuocao</groupId>
+        <artifactId>nuocao</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>nuocao-websocket</artifactId>
+    <packaging>jar</packaging>
+    <description>WebSocket 通信模块，提供监听器自动注册、多端点路由与统一下发能力</description>
+
+    <dependencies>
+        <!-- 基础工具：JSON、异常、通用返回 -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-common</artifactId>
+        </dependency>
+
+        <!-- web（solon-web 传递带入 solon-server-smarthttp 与 solon-net） -->
+        <dependency>
+            <groupId>org.noear</groupId>
+            <artifactId>solon-web</artifactId>
+        </dependency>
+
+        <!-- 登录态校验 -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-plugin-auth-api</artifactId>
+        </dependency>
+
+        <!-- redis 发送器（多节点下发），编译期需要，运行期由使用方提供实例 -->
+        <dependency>
+            <groupId>org.noear</groupId>
+            <artifactId>redisson-solon-plugin</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

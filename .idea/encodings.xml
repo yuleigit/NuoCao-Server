@@ -23,10 +23,14 @@
     <file url="file://$PROJECT_DIR$/nuocao-plugin/nuocao-plugin-gen/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/nuocao-plugin/nuocao-plugin-sys/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/nuocao-plugin/nuocao-plugin-sys/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/nuocao-plugin/nuocao-plugin-ws/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/nuocao-plugin/nuocao-plugin-ws/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/nuocao-plugin/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/nuocao-plugin/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/nuocao-server/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/nuocao-server/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/nuocao-websocket/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/nuocao-websocket/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/src/main/resources" charset="UTF-8" />
   </component>

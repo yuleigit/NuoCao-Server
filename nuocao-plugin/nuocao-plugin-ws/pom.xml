@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.nuocao</groupId>
+        <artifactId>nuocao-plugin</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>nuocao-plugin-ws</artifactId>
+    <packaging>jar</packaging>
+    <description>WebSocket 示例插件，演示多端点监听、消息体绑定与会话/广播下发</description>
+
+    <dependencies>
+        <!-- WebSocket 通信模块 -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-websocket</artifactId>
+        </dependency>
+
+        <!-- lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

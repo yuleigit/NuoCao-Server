@@ -123,6 +123,12 @@
             <artifactId>nuocao-data-access</artifactId>
         </dependency>
 
+        <!-- WebSocket 通信模块 -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-websocket</artifactId>
+        </dependency>
+
 
         <!-- 登录鉴权插件 -->
         <dependency>
@@ -140,6 +146,12 @@
         <dependency>
             <groupId>com.nuocao</groupId>
             <artifactId>nuocao-plugin-gen</artifactId>
+        </dependency>
+
+        <!-- WebSocket 示例插件 -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-plugin-ws</artifactId>
         </dependency>
 
 

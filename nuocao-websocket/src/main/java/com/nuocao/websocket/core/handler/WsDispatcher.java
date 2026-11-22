@@ -14,6 +14,9 @@ import org.noear.solon.net.websocket.WebSocket;
 import org.noear.solon.net.websocket.WebSocketListener;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -30,6 +33,8 @@ public class WsDispatcher implements WebSocketListener {
     private final WsAuthHandler authHandler;
     /** type → 监听器 */
     private final Map<String, AbstractWsListener<?>> listenerTable;
+    /** 去重后的监听器，生命周期回调按实例触发，避免一个监听器声明多个 type 时被重复调用 */
+    private final List<AbstractWsListener<?>> lifecycleListeners;
 
     public WsDispatcher(WsEndpointOptions options,
                         WsSessionManager sessions,
@@ -39,6 +44,7 @@ public class WsDispatcher implements WebSocketListener {
         this.sessions = sessions;
         this.authHandler = authHandler;
         this.listenerTable = listenerTable;
+        this.lifecycleListeners = new ArrayList<>(new LinkedHashSet<>(listenerTable.values()));
     }
 
     @Override
@@ -55,7 +61,7 @@ public class WsDispatcher implements WebSocketListener {
         }
         sessions.bindUser(session);
         log.debug("[ws] 端点 {} 连接建立 session={} user={}", options.getName(), session.id(), session.userId());
-        for (AbstractWsListener<?> listener : listenerTable.values()) {
+        for (AbstractWsListener<?> listener : lifecycleListeners) {
             safeRun("onOpen", listener, () -> listener.onOpen(session));
         }
     }
@@ -81,7 +87,7 @@ public class WsDispatcher implements WebSocketListener {
         if (session == null) {
             return;
         }
-        for (AbstractWsListener<?> listener : listenerTable.values()) {
+        for (AbstractWsListener<?> listener : lifecycleListeners) {
             safeRun("onClose", listener, () -> listener.onClose(session));
         }
         sessions.unregister(session);

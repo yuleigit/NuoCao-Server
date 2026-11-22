@@ -1,6 +1,6 @@
 # 糯草管理系统（NuoCao）
 
-基于 Java + Solon 的轻量级多租户后台管理框架，专注「快速落地」：内置租户隔离、国密加密、权限扩展、双重验证（2FA）、代码生成、站内信与多语言，模块按插件拆分，可按需裁剪。
+基于 Java + Solon 的轻量级多租户后台管理框架，专注「快速落地」：内置租户隔离、国密加密、权限扩展、双重验证（2FA）、代码生成、站内信、WebSocket 通信与多语言，模块按插件拆分，可按需裁剪。
 
 ---
 
@@ -52,6 +52,7 @@ tenant:
 
 - 后端：Java 17、[Solon](https://solon.noear.org/) 4.1.1、[Sa-Token](https://sa-token.cc/) 1.46.0、[MyBatis-Flex](https://mybatis-flex.com/) 1.11.8、MySQL 5.7（可扩展其他数据库）
 - 前端：Vue 3 + Element Plus（[element-plus-admin-mini](https://github.com/admin-mini/element-plus-admin-mini/tree/nuocao)）
+- 实时通信：Solon WebSocket + Redisson（可选，多节点下发）
 
 ### 5. 内置站内信
 
@@ -87,6 +88,19 @@ tenant:
 - **三种产出**：在线预览生成内容、打包下载 zip、或直接生成到本地项目目录
 - **菜单 SQL**：同步生成菜单与按钮权限 SQL，导入即可在系统菜单中使用
 
+### 10. WebSocket 通信
+
+内置 `nuocao-websocket` 模块，业务侧只需继承 `AbstractWsListener` 并标注 `@Component` 即自动注册，无额外配置。
+
+- **统一外壳**：报文固定为 `{type, action, reqId, content}`，框架解析外壳、按 `type` 路由，仅把 `content` 反序列化为业务消息体
+- **端点隔离**：一个端点一条路径（`/ws`、`/ws/demo`…），会话、广播、心跳、鉴权互不干扰；监听器可通过 `endpoints()` 绑定多个端点
+- **鉴权**：基于 Sa-Token，连接 URL 携带 `token` 与 `client` 参数，token 失效后心跳任务主动断开
+- **多端下发**：`WsTarget` 支持单连接、按用户（天然多端同步）、按端类型、端点内广播
+- **多节点**：端点可切换 `sender-type: redis`，借 Redis 频道跨节点投递，每个节点恰好投递一次
+- **心跳与失效检测**：协议层 ping + token 有效性校验，参数可按端点覆盖
+
+详见 [`nuocao-websocket/README.md`](nuocao-websocket/README.md)，前端接入见 [`docs/websocket-frontend.md`](docs/websocket-frontend.md)，示例见 `nuocao-plugin/nuocao-plugin-ws`。
+
 ---
 
 ## 后端运行环境
@@ -120,11 +134,13 @@ tenant:
 nuocao
 ├── nuocao-common            基础配置及工具
 ├── nuocao-data-access       数据权限、多租户控制
+├── nuocao-websocket         WebSocket 通信模块（监听器自动注册、多端点、多节点下发）
 ├── nuocao-plugin            业务模块插件
 │   ├── nuocao-plugin-auth   认证门面：登录、账号、验证码、场景控制
 │   ├── nuocao-plugin-sys    系统管理：用户、角色、菜单、部门、租户、数据权限、账号
 │   ├── nuocao-plugin-dev    开发支撑：字典、配置、文件、日志、站内信、短信、邮件
-│   └── nuocao-plugin-gen    代码生成：表管理与代码生成
+│   ├── nuocao-plugin-gen    代码生成：表管理与代码生成
+│   └── nuocao-plugin-ws     WebSocket 示例插件
 ├── nuocao-plugin-api        各模块 API 层（模块解耦调用）
 │   ├── nuocao-plugin-auth-api
 │   ├── nuocao-plugin-sys-api
@@ -191,6 +207,8 @@ java -jar nuocao-server/target/nuocao-server-1.0.0.jar
 - 服务首页：<http://localhost:8098/>
 - 接口文档（Knife4j）：<http://localhost:8098/doc.html>（本地环境已关闭 basic 认证，生产环境请开启并修改默认账号密码）
 
+控制台出现 `N-WS 已启动` 的 ASCII banner 即表示 WebSocket 端点已挂载，默认连接地址 `ws://localhost:8098/ws?token=xxx&client=web`。
+
 ### 5. 启动前端
 
 按前端仓库说明安装依赖并启动（默认前端地址 `http://localhost:9988`，与 `app.yml` 中的 `nuocao.config.front-url` 保持一致）。
@@ -212,8 +230,7 @@ nuocao.ip2region:
 ## 下一步开发计划
 
 1. 字段颗粒度权限授权机制
-2. WebSocket 支持
-3. MQ 服务抽象（消息队列，支持 Redis / RocketMQ）
+2. MQ 服务抽象（消息队列，支持 Redis / RocketMQ）
 
 ---
 

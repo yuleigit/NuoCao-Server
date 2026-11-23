@@ -565,4 +565,72 @@
 
     </build>
 
+    <profiles>
+        <!--
+          solon-parent 自带的 aot / native profile 会把 solon-maven-plugin 注册到所有模块，
+          而它的 pluginManagement 里已配好 repackage（package 阶段）。于是普通库模块
+          （nuocao-common 等）也会去执行 repackage，报 "Unable to find startup class"；
+          聚合模块（packaging=pom）没有 target/classes，process-aot 也会报路径不存在。
+
+          这里用同 id profile 覆盖父级定义，把这两个执行统一置为 phase=none，
+          由子模块按需重新启用；nuocao-server 里会覆盖回真实阶段。
+        -->
+        <profile>
+            <id>aot</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.noear</groupId>
+                        <artifactId>solon-maven-plugin</artifactId>
+                        <version>${solon.version}</version>
+                        <executions>
+                            <!-- 父级 pluginManagement 中未指定 id，默认即为 default -->
+                            <execution>
+                                <id>default</id>
+                                <phase>none</phase>
+                            </execution>
+                            <execution>
+                                <id>process-aot</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.noear</groupId>
+                        <artifactId>solon-maven-plugin</artifactId>
+                        <version>${solon.version}</version>
+                        <executions>
+                            <execution>
+                                <id>default</id>
+                                <phase>none</phase>
+                            </execution>
+                            <execution>
+                                <id>process-aot</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <version>${graalvm.buildtools.version}</version>
+                        <executions>
+                            <execution>
+                                <id>add-reachability-metadata</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
 </project>

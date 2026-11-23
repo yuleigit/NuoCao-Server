@@ -41,6 +41,10 @@ solon.logging.logger:
     level: "WARN"
   "net.dreamlu.iot.mqtt":
     level: "WARN"
+  # WebSocket 心跳 pong 回执（smart-http 内置，WARN 级）。框架每 ping-interval 发一次 ping，
+  # 客户端回 pong 就会打一行 "receive pong..."。置为 ERROR 可关闭，排查心跳问题时可临时改为 DEBUG。
+  "org.smartboot.http.server.handler.WebSocketDefaultHandler":
+    level: "ERROR"
 
 #########################################
 # serialization configuration

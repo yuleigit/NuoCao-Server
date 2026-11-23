@@ -177,5 +177,24 @@
 
     </dependencies>
 
+    <build>
+        <plugins>
+            <!-- 打成可独立运行的包：依赖放进包内 lib/，并写入 Main-Class，
+                 产物可直接 java -jar 启动，无需额外上传依赖 -->
+            <plugin>
+                <groupId>org.noear</groupId>
+                <artifactId>solon-maven-plugin</artifactId>
+                <version>${solon.version}</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>

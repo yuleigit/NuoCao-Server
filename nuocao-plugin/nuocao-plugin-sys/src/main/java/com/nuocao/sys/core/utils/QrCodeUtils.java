@@ -5,10 +5,8 @@ import com.google.zxing.EncodeHintType;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import com.nuocao.common.image.PngWriter;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
@@ -16,6 +14,9 @@ import java.util.Map;
 
 /**
  * 二维码工具：生成可直接用于 img src 的 Base64 PNG
+ * <p>
+ * 直接用 zxing 的 {@link BitMatrix} 输出像素，再由 {@link PngWriter} 编码 PNG，
+ * 不依赖 java.awt / ImageIO，可在 GraalVM native 镜像（Windows）下运行。
  **/
 public class QrCodeUtils {
 
@@ -52,16 +53,15 @@ public class QrCodeUtils {
 
             int width = matrix.getWidth();
             int height = matrix.getHeight();
-            BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-            for (int x = 0; x < width; x++) {
-                for (int y = 0; y < height; y++) {
-                    image.setRGB(x, y, matrix.get(x, y) ? 0xFF000000 : 0xFFFFFFFF);
+            int[] pixels = new int[width * height];
+            for (int y = 0; y < height; y++) {
+                int rowStart = y * width;
+                for (int x = 0; x < width; x++) {
+                    pixels[rowStart + x] = matrix.get(x, y) ? 0x000000 : 0xFFFFFF;
                 }
             }
-            try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                ImageIO.write(image, "png", output);
-                return PNG_DATA_URL_PREFIX + Base64.getEncoder().encodeToString(output.toByteArray());
-            }
+            byte[] png = PngWriter.toPng(width, height, pixels);
+            return PNG_DATA_URL_PREFIX + Base64.getEncoder().encodeToString(png);
         } catch (Exception e) {
             throw new IllegalStateException("生成二维码失败", e);
         }

@@ -1,7 +1,5 @@
 package com.nuocao.common.captcha;
 
-import cn.hutool.captcha.CaptchaUtil;
-import cn.hutool.captcha.CircleCaptcha;
 import com.nuocao.common.cache.CacheUtils;
 import com.nuocao.common.exception.CommonExceptionI18n;
 import com.nuocao.common.pojo.KeyValue;
@@ -36,11 +34,12 @@ public class ImageCaptchaUtils {
             expire=5*60;
         }
         // 生成验证码，随机4位字符
-        CircleCaptcha circleCaptcha = CaptchaUtil.createCircleCaptcha(100, 38, 4, 10);
+        // 不用 hutool 的 CircleCaptcha：它依赖 java.awt，native 镜像在 Windows 下不支持 AWT
+        String[] captcha = CaptchaPainter.draw(4);
         // 获取验证码的值
-        String validCode = circleCaptcha.getCode();
+        String validCode = captcha[0];
         // 获取验证码的base64
-        String validCodeBase64 = circleCaptcha.getImageBase64Data();
+        String validCodeBase64 = captcha[1];
         // 生成请求号,使用uuid
         String reqId = IdUtils.fastSimpleUUID();
 

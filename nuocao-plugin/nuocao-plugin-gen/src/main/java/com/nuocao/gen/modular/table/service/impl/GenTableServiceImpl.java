@@ -5,7 +5,6 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.mybatisflex.core.FlexGlobalConfig;
 import com.mybatisflex.core.query.QueryWrapper;
-import com.mybatisflex.core.update.UpdateChain;
 import com.nuocao.common.enums.CommonYesNoEnum;
 import com.nuocao.common.exception.CommonException;
 import com.nuocao.common.exception.CommonExceptionI18n;
@@ -221,8 +220,9 @@ public class GenTableServiceImpl implements GenTableService {
         if(!oldColumnSortMap.isEmpty()){
             for (Long columnId:
                     oldColumnSortMap.keySet()) {
-                UpdateChain.of(GenTableColumn.class).eq(GenTableColumn::getId,columnId)
-                        .set(GenTableColumn::getSortCode,oldColumnSortMap.get(columnId)).update();
+                GenTableColumn update = new GenTableColumn();
+                update.setSortCode(oldColumnSortMap.get(columnId));
+                columnMapper.updateByQuery(update, new QueryWrapper().eq(GenTableColumn::getId, columnId));
             }
         }
     }

@@ -2,7 +2,6 @@ package com.nuocao.dev.modular.message.service.impl;
 
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.row.Db;
-import com.mybatisflex.core.update.UpdateChain;
 import com.nuocao.common.cache.CacheUtils;
 import com.nuocao.common.exception.CommonException;
 import com.nuocao.common.utils.LocalDateTimeUtils;
@@ -133,19 +132,21 @@ public class DevMessageReceiverServiceImpl implements DevMessageReceiverService 
     @Override
     public void setReads(List<Long> ids) {
         if(CollectionUtils.isEmpty(ids)) return;
-        UpdateChain.of(DevMessageReceiver.class).in(DevMessageReceiver::getId,ids)
-                .set(DevMessageReceiver::getReadTime, LocalDateTimeUtils.now())
-                .set(DevMessageReceiver::getRead,1).update();
+        DevMessageReceiver update = new DevMessageReceiver();
+        update.setReadTime(LocalDateTimeUtils.now());
+        update.setRead(1);
+        mapper.updateByQuery(update, new QueryWrapper().in(DevMessageReceiver::getId, ids));
         removeUnreadCacheByIds(ids);
 
     }
 
     @Override
     public void setReadByUserAll(Long userId) {
-        UpdateChain.of(DevMessageReceiver.class).eq(DevMessageReceiver::getReceiverUserId,userId)
-                .eq(DevMessageReceiver::getRead,0)
-                .set(DevMessageReceiver::getReadTime, LocalDateTimeUtils.now())
-                .set(DevMessageReceiver::getRead,1).update();
+        DevMessageReceiver update = new DevMessageReceiver();
+        update.setReadTime(LocalDateTimeUtils.now());
+        update.setRead(1);
+        mapper.updateByQuery(update, new QueryWrapper().eq(DevMessageReceiver::getReceiverUserId, userId)
+                .eq(DevMessageReceiver::getRead, 0));
         removeUnreadCache(userId);
     }
 }

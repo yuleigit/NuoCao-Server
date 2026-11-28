@@ -3,7 +3,6 @@ package com.nuocao.sys.modular.mfa.service.impl;
 import cn.hutool.core.util.StrUtil;
 import com.mybatisflex.core.logicdelete.LogicDeleteManager;
 import com.mybatisflex.core.query.QueryWrapper;
-import com.mybatisflex.core.update.UpdateChain;
 import com.nuocao.auth.api.core.utils.StpLoginUserUtils;
 import com.nuocao.common.exception.CommonExceptionI18n;
 import com.nuocao.common.mapper.LambdaQueryWrapperX;
@@ -77,16 +76,9 @@ public class SysMfaServiceImpl implements SysMfaService {
     @Override
     public void reset(SysMfaOwnerParam param) {
         String ownerType = ownerType(param.getOwnerType());
-        boolean updated = UpdateChain.of(SysMfa.class)
-                .set(SysMfa::getFailedAttempts, 0)
-                .set(SysMfa::getLockedUntil, null)
-                .set(SysMfa::getUpdateUser, operator())
-                .set(SysMfa::getUpdateTime, LocalDateTime.now())
-                .where(SysMfa::getTenantId).eq(tenantId(param.getTenantId()))
-                .and(SysMfa::getOwnerType).eq(ownerType)
-                .and(SysMfa::getOwnerId).eq(param.getOwnerId())
-                .update();
-        CommonExceptionI18n.isTrue(updated, "sys.mfa.notExists");
+        int updated = sysMfaMapper.resetLock(tenantId(param.getTenantId()), ownerType, param.getOwnerId(),
+                operator(), LocalDateTime.now());
+        CommonExceptionI18n.isTrue(updated > 0, "sys.mfa.notExists");
         eventRecorder.record(param.getTenantId(), ownerType, param.getOwnerId(),
                 SysMfaEventEnum.ADMIN_RESET, null, "管理员重置失败次数并解锁", null, null);
     }
@@ -94,19 +86,9 @@ public class SysMfaServiceImpl implements SysMfaService {
     @Override
     public void disable(SysMfaOwnerParam param) {
         String ownerType = ownerType(param.getOwnerType());
-        boolean updated = UpdateChain.of(SysMfa.class)
-                .set(SysMfa::getStatus, SysMfaStatusEnum.DISABLED.getValue())
-                .set(SysMfa::getBindId, null)
-                .set(SysMfa::getBindExpiresAt, null)
-                .set(SysMfa::getFailedAttempts, 0)
-                .set(SysMfa::getLockedUntil, null)
-                .set(SysMfa::getUpdateUser, operator())
-                .set(SysMfa::getUpdateTime, LocalDateTime.now())
-                .where(SysMfa::getTenantId).eq(tenantId(param.getTenantId()))
-                .and(SysMfa::getOwnerType).eq(ownerType)
-                .and(SysMfa::getOwnerId).eq(param.getOwnerId())
-                .update();
-        CommonExceptionI18n.isTrue(updated, "sys.mfa.notExists");
+        int updated = sysMfaMapper.disableBinding(tenantId(param.getTenantId()), ownerType, param.getOwnerId(),
+                SysMfaStatusEnum.DISABLED.getValue(), operator(), LocalDateTime.now());
+        CommonExceptionI18n.isTrue(updated > 0, "sys.mfa.notExists");
         eventRecorder.record(param.getTenantId(), ownerType, param.getOwnerId(),
                 SysMfaEventEnum.ADMIN_DISABLE, null, "管理员失效绑定", null, null);
     }

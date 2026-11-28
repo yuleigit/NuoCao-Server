@@ -4,7 +4,6 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.mybatisflex.core.query.QueryWrapper;
-import com.mybatisflex.core.update.UpdateChain;
 import com.nuocao.common.cache.CacheUtils;
 import com.nuocao.common.enums.CommonEnableStatusEnum;
 import com.nuocao.common.exception.CommonException;
@@ -161,8 +160,9 @@ public class SysTenantServiceImpl implements SysTenantService {
         //没有用户则创建
         SysUser userNew =sysUserService.createUserWithAccount(accountDTO.getUsername(),accountDTO.getNickname(),accountDTO.getPhone(),accountDTO.getPassword(), roleId,true);
         sysUserService.updateTenantId(userNew.getId(), tenant.getId());
-        UpdateChain.of(SysTenant.class).set(SysTenant::getTenantAdminId,userNew.getId())
-                .eq(SysTenant::getId,tenant.getId()).update();
+        SysTenant tenantUpdate = new SysTenant();
+        tenantUpdate.setTenantAdminId(userNew.getId());
+        sysTenantMapper.updateByQuery(tenantUpdate, new QueryWrapper().eq(SysTenant::getId, tenant.getId()));
         return ConvertUtils.toLong(userNew.getId());
     }
 

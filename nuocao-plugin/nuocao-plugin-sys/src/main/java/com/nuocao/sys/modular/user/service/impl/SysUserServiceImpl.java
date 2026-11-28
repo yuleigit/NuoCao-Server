@@ -3,7 +3,6 @@ package com.nuocao.sys.modular.user.service.impl;
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DateTime;
-import cn.hutool.core.img.ImgUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -18,7 +17,6 @@ import com.alibaba.excel.write.style.HorizontalCellStyleStrategy;
 import com.alibaba.excel.write.style.column.LongestMatchColumnWidthStyleStrategy;
 import com.alibaba.excel.write.style.row.AbstractRowHeightStyleStrategy;
 import com.mybatisflex.core.query.QueryWrapper;
-import com.mybatisflex.core.update.UpdateChain;
 import com.nuocao.auth.api.core.utils.StpLoginUserUtils;
 import com.nuocao.common.ObjectUtils;
 import com.nuocao.common.cache.CacheUtils;
@@ -26,6 +24,7 @@ import com.nuocao.common.enums.CommonEnableStatusEnum;
 import com.nuocao.common.excel.CommonExcelCustomMergeStrategy;
 import com.nuocao.common.exception.CommonException;
 import com.nuocao.common.exception.CommonExceptionI18n;
+import com.nuocao.common.image.ImageUtils;
 import com.nuocao.common.language.LanguageUtils;
 import com.nuocao.common.mapper.LambdaQueryWrapperX;
 import com.nuocao.common.page.PageResult;
@@ -67,9 +66,6 @@ import org.noear.solon.core.handle.Context;
 import org.noear.solon.core.handle.UploadedFile;
 import org.noear.solon.data.annotation.Transaction;
 
-import javax.imageio.ImageIO;
-import java.awt.*;
-import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.*;
 import java.util.List;
@@ -89,6 +85,9 @@ public class SysUserServiceImpl implements SysUserService {
     private static final String SELECTOR_ALL_PERMISSION_FLAG="sys:user:selector-all";
 
     private static final String AVATAR_BUSINESS_DIR="avatar";
+
+    /** 头像最大边长（像素），超过则等比缩放 */
+    private static final int AVATAR_MAX_SIZE = 200;
 
     @Inject
     private CacheUtils cacheUtils;
@@ -319,8 +318,9 @@ public class SysUserServiceImpl implements SysUserService {
         SysUser user = mapper.selectOneById(sysUserIdParam.getId());
         CommonExceptionI18n.notNull(user,"sys.user.notExists",sysUserIdParam.getId());
         validIsTenantAdmin(user.getTenantId(),user.getId(),StringUtils.firstNotBlank(user.getName(),user.getNickname()));
-        UpdateChain.of(SysUser.class).set(SysUser::getStatus,CommonEnableStatusEnum.DISABLE.getValue())
-                .eq(SysUser::getId,sysUserIdParam.getId()).update();
+        SysUser update = new SysUser();
+        update.setStatus(CommonEnableStatusEnum.DISABLE.getValue());
+        mapper.updateByQuery(update, new QueryWrapper().eq(SysUser::getId, sysUserIdParam.getId()));
     }
 
     @Override
@@ -328,8 +328,9 @@ public class SysUserServiceImpl implements SysUserService {
         SysUser user = mapper.selectOneById(sysUserIdParam.getId());
         CommonExceptionI18n.notNull(user,"sys.user.notExists",sysUserIdParam.getId());
         validIsTenantAdmin(user.getTenantId(),user.getId(),StringUtils.firstNotBlank(user.getName(),user.getNickname()));
-        UpdateChain.of(SysUser.class).set(SysUser::getStatus,CommonEnableStatusEnum.ENABLE.getValue())
-                .eq(SysUser::getId,sysUserIdParam.getId()).update();
+        SysUser update = new SysUser();
+        update.setStatus(CommonEnableStatusEnum.ENABLE.getValue());
+        mapper.updateByQuery(update, new QueryWrapper().eq(SysUser::getId, sysUserIdParam.getId()));
     }
 
     @Override
@@ -392,13 +393,8 @@ public class SysUserServiceImpl implements SysUserService {
 
         try {
             byte[] bytes = Base64.decode(pureBase64);
-            ByteArrayInputStream bais = new ByteArrayInputStream(bytes);
-
-            // 2. 使用 ImageIO 读取图片流
-            BufferedImage bi = ImageIO.read(bais);
-
-            // 如果 bi 不为空，说明确实是图片格式（且 ImageIO 能解析）
-            return bi != null;
+            // 按文件头识别格式，代替 ImageIO.read，native 下无 AWT 可用
+            return ImageUtils.isImage(bytes);
         } catch (Exception e) {
             log.warn(">>> Base64 图片校验异常: {}", e.getMessage());
             return false;
@@ -410,29 +406,25 @@ public class SysUserServiceImpl implements SysUserService {
     private String processAndSaveAvatar(byte[] bytes, String suffix) {
         SysUser sysUser = this.queryEntity(StpLoginUserUtils.getLoginUserId());
         try {
-            // 1. 读取并缩放图片
-            BufferedImage image = ImgUtil.toImage(bytes);
-            InputStream inputStream;
-            if (image.getWidth() <= 200 && image.getHeight() <= 200) {
-                inputStream = IoUtil.toStream(bytes);
-            } else {
-                // ImgUtil.scale 缩放后转为流（Hutool 的 scale 返回的是 Image 对象，转为 InputStream 存储）
-                // 超过 200x200，进行缩放并写入内存输出流
-                Image scaledImg = ImgUtil.scale(image, 200, 200);
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                ImgUtil.write(scaledImg, suffix, out);
-                inputStream = new ByteArrayInputStream(out.toByteArray());
+            // 1. 图片校验与缩放（纯 JDK 实现，native 下不可用 AWT）
+            if (!ImageUtils.isImage(bytes)) {
+                throw new CommonException("非法图片格式");
             }
+            InputStream inputStream;
+            // 只有 PNG 能无损解码缩放，其他格式（jpg/gif/webp）原样上传
+            byte[] scaled = "png".equals(ImageUtils.detectFormat(bytes))
+                    ? ImageUtils.scalePngToFit(bytes, AVATAR_MAX_SIZE, AVATAR_MAX_SIZE)
+                    : null;
+            inputStream = IoUtil.toStream(scaled != null ? scaled : bytes);
 
             // 2. 存储文件并获取 URL
             String fileName = sysUser.getId() + "_" + System.currentTimeMillis() + "." + suffix;
             String avatarUrl = fileApi.storageFileReturnUrlDynamic(AVATAR_BUSINESS_DIR, fileName, inputStream);
 
             // 3. 更新数据库中的 Avatar 字段为 URL
-            UpdateChain.of(SysUser.class)
-                    .eq(SysUser::getId, sysUser.getId())
-                    .set(SysUser::getAvatar, avatarUrl)
-                    .update();
+            SysUser update = new SysUser();
+            update.setAvatar(avatarUrl);
+            mapper.updateByQuery(update, new QueryWrapper().eq(SysUser::getId, sysUser.getId()));
             //删除旧图
             fileApi.storeDeleteFileByUrl(CollectionUtils.toList(sysUser.getAvatar()));
             return avatarUrl;
@@ -865,8 +857,9 @@ public class SysUserServiceImpl implements SysUserService {
     @TenantIgnore
     public void syncPasswordByUsername(String username, String password, boolean passwordHashValue) {
         String pwd = passwordHashValue?password: CryptUtils.hashValue(password);
-        UpdateChain.of(SysUser.class).eq(SysUser::getUsername,username)
-                .set(SysUser::getPassword,pwd).update();
+        SysUser update = new SysUser();
+        update.setPassword(pwd);
+        mapper.updateByQuery(update, new QueryWrapper().eq(SysUser::getUsername, username));
     }
 
     @Override
@@ -876,14 +869,33 @@ public class SysUserServiceImpl implements SysUserService {
             throw new CommonException("禁止修改他人信息");
         }
         SysUser sysUser = this.queryEntity(sysUserUpdateInfoParam.getId());
-        // 更新指定字段
-        UpdateChain.of(SysUser.class).eq(SysUser::getId, sysUser.getId())
-                .set(SysUser::getName, sysUserUpdateInfoParam.getName(), ObjectUtil.isNotEmpty(sysUserUpdateInfoParam.getName()))
-                .set(SysUser::getNickname, sysUserUpdateInfoParam.getNickname(), ObjectUtil.isNotEmpty(sysUserUpdateInfoParam.getNickname()))
-                .set(SysUser::getGender, sysUserUpdateInfoParam.getGender(), ObjectUtil.isNotEmpty(sysUserUpdateInfoParam.getGender()))
-                .set(SysUser::getBirthday, sysUserUpdateInfoParam.getBirthday(), ObjectUtil.isNotEmpty(sysUserUpdateInfoParam.getBirthday()))
-                .set(SysUser::getEmail, sysUserUpdateInfoParam.getEmail(), ObjectUtil.isNotEmpty(sysUserUpdateInfoParam.getEmail()))
-                .update();
+        // 更新指定字段：只更新传入了值的字段，保持与原「有值才更新」的语义一致
+        SysUser update = new SysUser();
+        boolean hasUpdate = false;
+        if (ObjectUtil.isNotEmpty(sysUserUpdateInfoParam.getName())) {
+            update.setName(sysUserUpdateInfoParam.getName());
+            hasUpdate = true;
+        }
+        if (ObjectUtil.isNotEmpty(sysUserUpdateInfoParam.getNickname())) {
+            update.setNickname(sysUserUpdateInfoParam.getNickname());
+            hasUpdate = true;
+        }
+        Integer gender = ConvertUtils.toInt(sysUserUpdateInfoParam.getGender(), null);
+        if (gender != null) {
+            update.setGender(gender);
+            hasUpdate = true;
+        }
+        if (ObjectUtil.isNotEmpty(sysUserUpdateInfoParam.getBirthday())) {
+            update.setBirthday(sysUserUpdateInfoParam.getBirthday());
+            hasUpdate = true;
+        }
+        if (ObjectUtil.isNotEmpty(sysUserUpdateInfoParam.getEmail())) {
+            update.setEmail(sysUserUpdateInfoParam.getEmail());
+            hasUpdate = true;
+        }
+        if (hasUpdate) {
+            mapper.updateByQuery(update, new QueryWrapper().eq(SysUser::getId, sysUser.getId()));
+        }
         //同步更新自己的登录信息
         StpLoginUserUtils.setLoginUser(getLoginUserById(sysUser.getId()));
 

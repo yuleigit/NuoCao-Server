@@ -3,7 +3,6 @@ package com.nuocao.sys.modular.account.service.impl;
 import cn.hutool.core.util.*;
 import com.alibaba.excel.util.StringUtils;
 import com.mybatisflex.core.query.QueryWrapper;
-import com.mybatisflex.core.update.UpdateChain;
 import com.nuocao.auth.api.dto.AccountLoginInfoDTO;
 import com.nuocao.common.ObjectUtils;
 import com.nuocao.common.cache.CacheUtils;
@@ -164,16 +163,16 @@ public class SysAccountServiceImpl  implements SysAccountService {
 
     @Override
     public void disableAccount(Long accountId) {
-        UpdateChain.of(SysAccount.class).eq(SysAccount::getId,accountId)
-                .set(SysAccount::getStatus,CommonEnableStatusEnum.DISABLE.getValue())
-                .update();
+        SysAccount update = new SysAccount();
+        update.setStatus(CommonEnableStatusEnum.DISABLE.getValue());
+        mapper.updateByQuery(update, new QueryWrapper().eq(SysAccount::getId, accountId));
     }
 
     @Override
     public void enableAccount(Long accountId) {
-        UpdateChain.of(SysAccount.class).eq(SysAccount::getId,accountId)
-                .set(SysAccount::getStatus,CommonEnableStatusEnum.ENABLE.getValue())
-                .update();
+        SysAccount update = new SysAccount();
+        update.setStatus(CommonEnableStatusEnum.ENABLE.getValue());
+        mapper.updateByQuery(update, new QueryWrapper().eq(SysAccount::getId, accountId));
     }
 
     @Override
@@ -451,27 +450,26 @@ public class SysAccountServiceImpl  implements SysAccountService {
     @Override
     public void updateByUsername(String username,String name, String nickname, String phone, String email) {
         lockUtils.lock(ACCOUNT_CREATE_BY_USERNAME_LOCK_KEY+username,()->{
-            UpdateChain<SysAccount> update = UpdateChain.of(SysAccount.class);
-            update.eq(SysAccount::getUsername,username);
+            SysAccount update = new SysAccount();
             boolean isUpdate= false;
             if(nickname!=null){
-                update.set(SysAccount::getNickname,nickname);
+                update.setNickname(nickname);
                 isUpdate=true;
             }
             if(name!=null){
-                update.set(SysAccount::getName,name);
+                update.setName(name);
                 isUpdate=true;
             }
             if(phone!=null){
-                update.set(SysAccount::getPhone,phone);
+                update.setPhone(phone);
                 isUpdate=true;
             }
             if(email!=null){
-                update.set(SysAccount::getEmail,email);
+                update.setEmail(email);
                 isUpdate=true;
             }
             if(isUpdate){
-                update.update();
+                mapper.updateByQuery(update, new QueryWrapper().eq(SysAccount::getUsername, username));
             }
         });
     }
@@ -486,8 +484,9 @@ public class SysAccountServiceImpl  implements SysAccountService {
     @Override
     public void syncPasswordByUsername(String username, String password, boolean passwordHashValue) {
         String pwd = passwordHashValue?password: CryptUtils.hashValue(password);
-        UpdateChain.of(SysAccount.class).eq(SysAccount::getUsername,username)
-                .set(SysAccount::getPassword,pwd).update();
+        SysAccount update = new SysAccount();
+        update.setPassword(pwd);
+        mapper.updateByQuery(update, new QueryWrapper().eq(SysAccount::getUsername, username));
     }
 
     @Override

@@ -3,7 +3,6 @@ package com.nuocao.dev.modular.config.service.impl;
 
 import com.alibaba.excel.util.StringUtils;
 import com.mybatisflex.core.query.QueryWrapper;
-import com.mybatisflex.core.update.UpdateChain;
 import com.nuocao.common.cache.CacheUtils;
 import com.nuocao.common.exception.CommonExceptionI18n;
 import com.nuocao.common.mapper.LambdaQueryWrapperX;
@@ -222,10 +221,9 @@ public class DevConfigServiceImpl  implements DevConfigService {
         });
 
         devConfigBatchParamList.forEach(devConfigBatchParam -> {
-            UpdateChain.of(DevConfig.class)
-                    .set(DevConfig::getConfigValue, devConfigBatchParam.getConfigValue())
-                    .where(DevConfig::getConfigKey).eq(devConfigBatchParam.getConfigKey())
-                    .update();
+            DevConfig update = new DevConfig();
+            update.setConfigValue(devConfigBatchParam.getConfigValue());
+            mapper.updateByQuery(update, new QueryWrapper().eq(DevConfig::getConfigKey, devConfigBatchParam.getConfigKey()));
             // 移除对应的缓存
             removeCache(devConfigBatchParam.getConfigKey());
         });

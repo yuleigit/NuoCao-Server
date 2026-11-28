@@ -1,7 +1,6 @@
 package com.nuocao.sys.modular.mfa.service;
 
 import com.mybatisflex.core.query.QueryWrapper;
-import com.mybatisflex.core.update.UpdateChain;
 import com.nuocao.common.cache.CacheUtils;
 import com.nuocao.common.config.NuoCaoMfaConfig;
 import com.nuocao.common.exception.CommonExceptionI18n;
@@ -362,29 +361,7 @@ public class SysMfaAuthService {
             sysMfaMapper.insert(mfa);
             return;
         }
-        UpdateChain.of(SysMfa.class)
-                .set(SysMfa::getOwnerName, mfa.getOwnerName())
-                .set(SysMfa::getSecretCipher, mfa.getSecretCipher())
-                .set(SysMfa::getCipherVersion, mfa.getCipherVersion())
-                .set(SysMfa::getStatus, mfa.getStatus())
-                .set(SysMfa::getAlgorithm, mfa.getAlgorithm())
-                .set(SysMfa::getDigits, mfa.getDigits())
-                .set(SysMfa::getPeriodSeconds, mfa.getPeriodSeconds())
-                .set(SysMfa::getLastAcceptedStep, -1L)
-                .set(SysMfa::getClockOffsetSteps, 0)
-                .set(SysMfa::getRecoveryHashes, null)
-                .set(SysMfa::getFailedAttempts, 0)
-                .set(SysMfa::getLockedUntil, null)
-                .set(SysMfa::getBindId, mfa.getBindId())
-                .set(SysMfa::getBindExpiresAt, mfa.getBindExpiresAt())
-                .set(SysMfa::getActivatedAt, null)
-                .set(SysMfa::getLastUsedAt, null)
-                .set(SysMfa::getUpdateUser, mfa.getOwnerName())
-                .set(SysMfa::getUpdateTime, LocalDateTime.now())
-                .where(SysMfa::getTenantId).eq(mfa.getTenantId())
-                .and(SysMfa::getOwnerType).eq(mfa.getOwnerType())
-                .and(SysMfa::getOwnerId).eq(mfa.getOwnerId())
-                .update();
+        sysMfaMapper.overwriteBinding(mfa, LocalDateTime.now());
     }
 
     /**
@@ -392,24 +369,9 @@ public class SysMfaAuthService {
      */
     private int activateBinding(Long tenantId, String ownerType, Long ownerId, String bindId, long step, String updateUser) {
         LocalDateTime now = LocalDateTime.now();
-        boolean updated = UpdateChain.of(SysMfa.class)
-                .set(SysMfa::getStatus, SysMfaStatusEnum.ACTIVE.getValue())
-                .set(SysMfa::getLastAcceptedStep, step)
-                .set(SysMfa::getClockOffsetSteps, 0)
-                .set(SysMfa::getActivatedAt, now)
-                .set(SysMfa::getBindId, null)
-                .set(SysMfa::getBindExpiresAt, null)
-                .set(SysMfa::getFailedAttempts, 0)
-                .set(SysMfa::getLockedUntil, null)
-                .set(SysMfa::getUpdateUser, updateUser)
-                .set(SysMfa::getUpdateTime, now)
-                .where(SysMfa::getTenantId).eq(tenantId)
-                .and(SysMfa::getOwnerType).eq(ownerType)
-                .and(SysMfa::getOwnerId).eq(ownerId)
-                .and(SysMfa::getStatus).eq(SysMfaStatusEnum.PENDING.getValue())
-                .and(SysMfa::getBindId).eq(bindId)
-                .update();
-        return updated ? 1 : 0;
+        int updated = sysMfaMapper.activateBinding(tenantId, ownerType, ownerId, bindId, step, updateUser,
+                SysMfaStatusEnum.ACTIVE.getValue(), SysMfaStatusEnum.PENDING.getValue(), now);
+        return updated > 0 ? 1 : 0;
     }
 
     /**
@@ -417,20 +379,9 @@ public class SysMfaAuthService {
      */
     private int markUsed(Long tenantId, String ownerType, Long ownerId, long step, int offset) {
         LocalDateTime now = LocalDateTime.now();
-        boolean updated = UpdateChain.of(SysMfa.class)
-                .set(SysMfa::getLastAcceptedStep, step)
-                .set(SysMfa::getLastUsedAt, now)
-                .set(SysMfa::getFailedAttempts, 0)
-                .set(SysMfa::getLockedUntil, null)
-                .set(SysMfa::getClockOffsetSteps, offset)
-                .set(SysMfa::getUpdateTime, now)
-                .where(SysMfa::getTenantId).eq(tenantId)
-                .and(SysMfa::getOwnerType).eq(ownerType)
-                .and(SysMfa::getOwnerId).eq(ownerId)
-                .and(SysMfa::getStatus).eq(SysMfaStatusEnum.ACTIVE.getValue())
-                .and(SysMfa::getLastAcceptedStep).lt(step)
-                .update();
-        return updated ? 1 : 0;
+        int updated = sysMfaMapper.markUsed(tenantId, ownerType, ownerId, step, offset,
+                SysMfaStatusEnum.ACTIVE.getValue(), now);
+        return updated > 0 ? 1 : 0;
     }
 
     /**
@@ -443,16 +394,10 @@ public class SysMfaAuthService {
                 return;
             }
             int previous = valueOrZero(current.getFailedAttempts());
-            boolean updated = UpdateChain.of(SysMfa.class)
-                    .set(SysMfa::getFailedAttempts, previous + 1)
-                    .set(SysMfa::getLockedUntil, previous + 1 >= maxAttempts ? lockedUntil : current.getLockedUntil())
-                    .set(SysMfa::getUpdateTime, LocalDateTime.now())
-                    .where(SysMfa::getTenantId).eq(tenantId)
-                    .and(SysMfa::getOwnerType).eq(ownerType)
-                    .and(SysMfa::getOwnerId).eq(ownerId)
-                    .and(SysMfa::getFailedAttempts).eq(previous)
-                    .update();
-            if (updated) {
+            int next = previous + 1;
+            int updated = sysMfaMapper.incrementFailure(tenantId, ownerType, ownerId, next,
+                    next >= maxAttempts ? lockedUntil : current.getLockedUntil(), previous, LocalDateTime.now());
+            if (updated > 0) {
                 return;
             }
         }

@@ -1,4 +1,106 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.nuocao.sys.modular.mfa.mapper.SysMfaMapper">
+
+    <!-- 覆盖已有绑定记录：多处字段需要显式置 null，故不能走实体非空字段更新 -->
+    <update id="overwriteBinding">
+        UPDATE sys_mfa SET
+            owner_name = #{m.ownerName},
+            secret_cipher = #{m.secretCipher},
+            cipher_version = #{m.cipherVersion},
+            status = #{m.status},
+            algorithm = #{m.algorithm},
+            digits = #{m.digits},
+            period_seconds = #{m.periodSeconds},
+            last_accepted_step = -1,
+            clock_offset_steps = 0,
+            recovery_hashes = NULL,
+            failed_attempts = 0,
+            locked_until = NULL,
+            bind_id = #{m.bindId},
+            bind_expires_at = #{m.bindExpiresAt},
+            activated_at = NULL,
+            last_used_at = NULL,
+            update_user = #{m.ownerName},
+            update_time = #{now}
+        WHERE tenant_id = #{m.tenantId}
+          AND owner_type = #{m.ownerType}
+          AND owner_id = #{m.ownerId}
+    </update>
+
+    <!-- 绑定确认：仅 PENDING 且 bindId 匹配时激活 -->
+    <update id="activateBinding">
+        UPDATE sys_mfa SET
+            status = #{activeStatus},
+            last_accepted_step = #{step},
+            clock_offset_steps = 0,
+            activated_at = #{now},
+            bind_id = NULL,
+            bind_expires_at = NULL,
+            failed_attempts = 0,
+            locked_until = NULL,
+            update_user = #{updateUser},
+            update_time = #{now}
+        WHERE tenant_id = #{tenantId}
+          AND owner_type = #{ownerType}
+          AND owner_id = #{ownerId}
+          AND status = #{pendingStatus}
+          AND bind_id = #{bindId}
+    </update>
+
+    <!-- 验证通过：last_accepted_step 单调递增，天然防重放 -->
+    <update id="markUsed">
+        UPDATE sys_mfa SET
+            last_accepted_step = #{step},
+            last_used_at = #{now},
+            failed_attempts = 0,
+            locked_until = NULL,
+            clock_offset_steps = #{offset},
+            update_time = #{now}
+        WHERE tenant_id = #{tenantId}
+          AND owner_type = #{ownerType}
+          AND owner_id = #{ownerId}
+          AND status = #{activeStatus}
+          AND last_accepted_step &lt; #{step}
+    </update>
+
+    <!-- 失败计数：以失败次数原值做乐观锁，避免并发覆盖 -->
+    <update id="incrementFailure">
+        UPDATE sys_mfa SET
+            failed_attempts = #{next},
+            locked_until = #{lockedUntil,jdbcType=TIMESTAMP},
+            update_time = #{now}
+        WHERE tenant_id = #{tenantId}
+          AND owner_type = #{ownerType}
+          AND owner_id = #{ownerId}
+          AND failed_attempts = #{previous}
+    </update>
+
+    <!-- 管理员重置失败次数并解锁 -->
+    <update id="resetLock">
+        UPDATE sys_mfa SET
+            failed_attempts = 0,
+            locked_until = NULL,
+            update_user = #{updateUser},
+            update_time = #{now}
+        WHERE tenant_id = #{tenantId}
+          AND owner_type = #{ownerType}
+          AND owner_id = #{ownerId}
+    </update>
+
+    <!-- 管理员失效绑定 -->
+    <update id="disableBinding">
+        UPDATE sys_mfa SET
+            status = #{disabledStatus},
+            bind_id = NULL,
+            bind_expires_at = NULL,
+            failed_attempts = 0,
+            locked_until = NULL,
+            update_user = #{updateUser},
+            update_time = #{now}
+        WHERE tenant_id = #{tenantId}
+          AND owner_type = #{ownerType}
+          AND owner_id = #{ownerId}
+    </update>
+
 </mapper>

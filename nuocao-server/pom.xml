@@ -239,12 +239,14 @@
                         <artifactId>solon-maven-plugin</artifactId>
                         <version>${solon.version}</version>
                         <executions>
+                            <!--
+                              native 模式下不需要 fat jar（可执行文件已自带一切），
+                              且 repackage 会把类挪到 BOOT-INF/classes 并改写 Main-Class，
+                              导致 native-image 在 jar 根目录找不到主类。这里直接关闭。
+                            -->
                             <execution>
                                 <id>default</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>repackage</goal>
-                                </goals>
+                                <phase>none</phase>
                             </execution>
                             <execution>
                                 <id>process-aot</id>
@@ -270,6 +272,23 @@
                             -->
                             <imageName>nuocao</imageName>
                             <mainClass>com.nuocao.Application</mainClass>
+                            <buildArgs>
+                                <arg>-H:+ReportExceptionStackTraces</arg>
+                                <!--
+                                  redisson 自带 native-image.properties，把 jctools 的 MpscUnpaddedArrayQueue
+                                  声明为构建期初始化，其静态初始化会连带把 UnsafeAccess 也初始化掉；
+                                  而 UnsafeAccess 默认被要求运行期初始化，两者冲突。
+                                  这里显式允许它在构建期初始化，与 redisson 保持一致。
+                                -->
+                                <arg>--initialize-at-build-time=io.netty.util.internal.shaded.org.jctools.util.UnsafeAccess</arg>
+                                <!--
+                                  注意：不要在构建参数里加 -Dfile.encoding=UTF-8。
+                                  在中文 Windows 下它会让 native-image 解析 MSVC(cl.exe) 的中文输出失败，
+                                  直接报 "Native-image building on Windows currently only supports target
+                                  architecture: AMD64 (… unsupported)" 而中断构建。
+                                  字符集问题已在 DataSourceConfigure 里按驱动层参数解决。
+                                -->
+                            </buildArgs>
                         </configuration>
                         <executions>
                             <execution>

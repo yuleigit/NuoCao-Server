@@ -1,7 +1,6 @@
 package com.nuocao.dev.modular.file.service.impl;
 
 import cn.hutool.core.date.DateUtil;
-import cn.hutool.core.img.ImgUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.*;
@@ -10,6 +9,7 @@ import com.mybatisflex.core.query.QueryWrapper;
 import com.nuocao.common.config.NuocaoConfig;
 import com.nuocao.common.exception.CommonException;
 import com.nuocao.common.exception.CommonExceptionI18n;
+import com.nuocao.common.image.ImageUtils;
 import com.nuocao.common.language.LanguageUtils;
 import com.nuocao.common.mapper.LambdaQueryWrapperX;
 import com.nuocao.common.page.PageResult;
@@ -33,11 +33,9 @@ import org.noear.solon.annotation.Inject;
 import org.noear.solon.core.handle.Context;
 import org.noear.solon.core.handle.UploadedFile;
 
-import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URL;
 import java.util.List;
 
 /**
@@ -47,6 +45,9 @@ import java.util.List;
 @Component
 @Slf4j
 public class DevFileServiceImpl  implements DevFileService {
+
+    /** 图片缩略图最大边长（像素） */
+    private static final int THUMBNAIL_SIZE = 100;
 
 
     @Inject
@@ -287,15 +288,16 @@ public class DevFileServiceImpl  implements DevFileService {
         devFile.setSizeB(fileContentSize);
         devFile.setSizeInfo(FileUtil.readableFileSize(fileContentSize));
         devFile.setObjName(ObjectUtil.isNotEmpty(devFile.getSuffix()) ? fileId + StrUtil.DOT + devFile.getSuffix() : null);
-        // 如果是图片，则压缩生成缩略图
+        // 如果是图片，则生成缩略图（纯 JDK 实现，native 下不支持 AWT/ImgUtil）
         if (ObjectUtil.isNotEmpty(suffix) && StrUtil.isNotBlank(storageUrl)) {
             if (isPic(suffix)) {
                 try {
-                    // byte[] bytes = IoUtil.readBytes(file.getContent());
-                    //**暂时这样读取，最优解还是file.getContent可以服用，本地文件还好，OSS文件的话压力比较大
-                    BufferedImage img = HttpUtil.isHttp(storageUrl) || HttpUtil.isHttps(storageUrl) ?ImgUtil.read(new URL(storageUrl)) : ImgUtil.read(storageUrl);
-                    devFile.setThumbnail(ImgUtil.toBase64DataUri(ImgUtil.scale(img,
-                            100, 100, null), suffix));
+                    byte[] source = readImageBytes(storageUrl);
+                    // 只有 PNG 能无损解码缩放，其他格式 native 下无法解析，跳过缩略图
+                    if (source != null && "png".equals(ImageUtils.detectFormat(source))) {
+                        byte[] thumb = ImageUtils.scalePngToFit(source, THUMBNAIL_SIZE, THUMBNAIL_SIZE);
+                        devFile.setThumbnail(ImageUtils.toPngDataUrl(thumb != null ? thumb : source));
+                    }
                 } catch (Exception ignored) {
                 }
             }
@@ -463,11 +465,27 @@ public class DevFileServiceImpl  implements DevFileService {
      */
     private static boolean isPic(String fileSuffix) {
         fileSuffix = fileSuffix.toLowerCase();
-        return ImgUtil.IMAGE_TYPE_GIF.equals(fileSuffix)
-                || ImgUtil.IMAGE_TYPE_JPG.equals(fileSuffix)
-                || ImgUtil.IMAGE_TYPE_JPEG.equals(fileSuffix)
-                || ImgUtil.IMAGE_TYPE_BMP.equals(fileSuffix)
-                || ImgUtil.IMAGE_TYPE_PNG.equals(fileSuffix)
-                || ImgUtil.IMAGE_TYPE_PSD.equals(fileSuffix);
+        return "gif".equals(fileSuffix)
+                || "jpg".equals(fileSuffix)
+                || "jpeg".equals(fileSuffix)
+                || "bmp".equals(fileSuffix)
+                || "png".equals(fileSuffix)
+                || "psd".equals(fileSuffix);
+    }
+
+    /**
+     * 读取图片原始字节：http(s) 地址走网络读取，否则按本地文件读取。
+     */
+    private static byte[] readImageBytes(String storageUrl) {
+        if (HttpUtil.isHttp(storageUrl) || HttpUtil.isHttps(storageUrl)) {
+            try {
+                byte[] data = HttpUtil.downloadBytes(storageUrl);
+                return data.length == 0 ? null : data;
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        File file = FileUtil.file(storageUrl);
+        return FileUtil.exist(file) ? FileUtil.readBytes(file) : null;
     }
 }

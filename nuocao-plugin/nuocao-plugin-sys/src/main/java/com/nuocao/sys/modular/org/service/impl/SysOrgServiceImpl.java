@@ -2,7 +2,6 @@ package com.nuocao.sys.modular.org.service.impl;
 
 
 import com.mybatisflex.core.query.QueryWrapper;
-import com.mybatisflex.core.update.UpdateChain;
 import com.nuocao.common.cache.CacheUtils;
 import com.nuocao.common.constants.Constants;
 import com.nuocao.common.exception.CommonExceptionI18n;
@@ -233,8 +232,9 @@ public class SysOrgServiceImpl implements SysOrgService {
     @Override
     public void clearDirectorByUserIds(List<Long> userIds) {
         if(CollectionUtils.isEmpty(userIds)) return;
-        UpdateChain.of(SysOrg.class).set(SysOrg::getDirectorUserId,0L)
-                .in(SysOrg::getDirectorUserId,userIds).update();
+        SysOrg update = new SysOrg();
+        update.setDirectorUserId(0L);
+        sysOrgMapper.updateByQuery(update, new QueryWrapper().in(SysOrg::getDirectorUserId, userIds));
     }
 
     @Override

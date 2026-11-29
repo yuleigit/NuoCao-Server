@@ -77,6 +77,10 @@ public class RuntimeNativeRegistrarImpl implements RuntimeNativeRegistrar {
             com.nuocao.websocket.config.NuoCaoWsConfig.class,
             com.nuocao.websocket.config.NuoCaoWsConfig.Auth.class,
             com.nuocao.websocket.config.NuoCaoWsConfig.Endpoint.class,
+            // 文件上传时 IdUtil.getSnowflake() 走 Singleton + ReflectUtil.newInstance 反射创建
+            // Snowflake（无参构造），不登记会抛 UtilException: No constructor for Snowflake
+            cn.hutool.core.lang.Snowflake.class,
+
             // mybatis 按 typeHandler 的类名反射 new 实例，无参构造器必须保留
             com.nuocao.common.handler.CommonSm4CbcTypeHandler.class,
             com.zaxxer.hikari.HikariDataSource.class,

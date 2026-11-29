@@ -10,7 +10,7 @@ import java.util.zip.Inflater;
  * GraalVM native 镜像在 Windows 下不支持 java.awt，{@code BufferedImage}、{@code ImageIO}、
  * hutool 的 {@code ImgUtil} 一律不可用（会抛 {@code NoSuchMethodError}）。
  * 这里只做业务真正需要的两件事：按文件头识别图片格式（替代 {@code ImageIO.read != null}），
- * 以及 PNG 的解码与等比缩放（替代 {@code ImgUtil.scale}）。其他格式原样返回，不做转换。
+ * 以及 PNG/JPEG 的解码与等比缩放（替代 {@code ImgUtil.scale}）。其他格式原样返回，不做转换。
  */
 public final class ImageUtils {
 
@@ -102,6 +102,32 @@ public final class ImageUtils {
             return null;
         }
         return PNG_DATA_URL_PREFIX + Base64.getEncoder().encodeToString(pngData);
+    }
+
+    /**
+     * 生成缩略图 data URL：PNG/JPEG 会等比缩小到不超过 {@code maxWidth x maxHeight}，
+     * 统一以 PNG 输出；其他格式或解码失败返回 {@code null}。
+     */
+    public static String toScaledDataUrl(byte[] data, int maxWidth, int maxHeight) {
+        String format = detectFormat(data);
+        if ("png".equals(format)) {
+            byte[] scaled = scalePngToFit(data, maxWidth, maxHeight);
+            return toPngDataUrl(scaled != null ? scaled : data);
+        }
+        if ("jpg".equals(format)) {
+            Pixels source;
+            try {
+                source = JpegDecoder.decode(data);
+            } catch (Exception e) {
+                return null;
+            }
+            Pixels scaled = (source.width <= maxWidth && source.height <= maxHeight)
+                    ? source
+                    : scaleToFit(source, maxWidth, maxHeight);
+            return PNG_DATA_URL_PREFIX + Base64.getEncoder()
+                    .encodeToString(PngWriter.toPng(scaled.width, scaled.height, stripAlpha(scaled)));
+        }
+        return null;
     }
 
     /**

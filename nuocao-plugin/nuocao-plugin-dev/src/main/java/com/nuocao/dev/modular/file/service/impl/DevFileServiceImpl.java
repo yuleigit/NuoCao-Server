@@ -293,10 +293,8 @@ public class DevFileServiceImpl  implements DevFileService {
             if (isPic(suffix)) {
                 try {
                     byte[] source = readImageBytes(storageUrl);
-                    // 只有 PNG 能无损解码缩放，其他格式 native 下无法解析，跳过缩略图
-                    if (source != null && "png".equals(ImageUtils.detectFormat(source))) {
-                        byte[] thumb = ImageUtils.scalePngToFit(source, THUMBNAIL_SIZE, THUMBNAIL_SIZE);
-                        devFile.setThumbnail(ImageUtils.toPngDataUrl(thumb != null ? thumb : source));
+                    if (source != null) {
+                        devFile.setThumbnail(ImageUtils.toScaledDataUrl(source, THUMBNAIL_SIZE, THUMBNAIL_SIZE));
                     }
                 } catch (Exception ignored) {
                 }

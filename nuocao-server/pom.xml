@@ -275,6 +275,15 @@
                             <buildArgs>
                                 <arg>-H:+ReportExceptionStackTraces</arg>
                                 <!--
+                                  【为修复 native 下短信发送失败而加，不要删除】
+                                  默认只注册构建期用到的 JCE 算法，运行期 Mac.getInstance("HmacSHA1") 找不到
+                                  可用算法。这里把 JDK 全部安全服务打进镜像，配合 GlobalConfigure 中关闭
+                                  hutool 的 BC 提供者（GlobalBouncyCastleProvider.setUseBouncyCastle(false)），
+                                  让短信签名使用 JDK 自带的 SunJCE，避免
+                                  "Trying to verify a provider that was not registered at build time: BC"。
+                                -->
+                                <arg>--enable-all-security-services</arg>
+                                <!--
                                   redisson 自带 native-image.properties，把 jctools 的 MpscUnpaddedArrayQueue
                                   声明为构建期初始化，其静态初始化会连带把 UnsafeAccess 也初始化掉；
                                   而 UnsafeAccess 默认被要求运行期初始化，两者冲突。

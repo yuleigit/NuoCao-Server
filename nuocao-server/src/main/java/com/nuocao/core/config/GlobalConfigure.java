@@ -3,6 +3,7 @@ package com.nuocao.core.config;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.crypto.GlobalBouncyCastleProvider;
 import cn.hutool.http.ContentType;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
@@ -30,6 +31,23 @@ import java.lang.reflect.Method;
  **/
 @Configuration
 public class GlobalConfigure {
+
+    static {
+        // 【专为 native(AOT) 镜像修复短信发送失败而设置，不要删除】
+        // 问题现象：native 下发送短信报
+        //   com.oracle.svm.core.jdk.UnsupportedFeatureError: Trying to verify a provider
+        //   that was not registered at build time: BC version 1.7
+        // 出错链路：sms4j 阿里云签名 AliyunUtils.sign -> hutool HMac
+        //   -> SecureUtil.createMac -> Mac.getInstance(algorithm, bcProvider)
+        // 原因：hutool 5.8 在类路径存在 BouncyCastle 时会强制指定 BC 提供者执行 JCE 摘要/签名，
+        //   而 BC 是运行期才 Security.addProvider 注册的，native 只允许使用构建期注册并验证过的
+        //   安全提供者，因此直接抛 UnsupportedFeatureError。JVM 模式不受影响，所以只有 AOT 会复现。
+        // 处理：关闭 hutool 的全局 BC 提供者，让 SecureUtil.createMac 返回 null 提供者，
+        //   改用 JDK 自带 SunJCE（配合 pom 中 native 参数 --enable-all-security-services）。
+        // 影响：仅影响 hutool 的 JCE 封装；项目自己的国密实现 CryptUtils 走 BC 轻量 API，
+        //   LicenseSM4Utils 自行注册 BC 提供者，均不受此开关影响。
+        GlobalBouncyCastleProvider.setUseBouncyCastle(false);
+    }
 
     private static final String COMMON_REPEAT_SUBMIT_CACHE_KEY = "dev-repeatSubmit:";
 

@@ -1,6 +1,5 @@
 package com.nuocao.dev.core.client.sms.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
@@ -13,14 +12,14 @@ import lombok.extern.slf4j.Slf4j;
 import com.nuocao.plugin.dev.api.DevConfigApi;
 import com.nuocao.plugin.dev.api.enums.sms.SmsChannelEnum;
 import org.dromara.sms4j.aliyun.config.AlibabaConfig;
+import org.dromara.sms4j.aliyun.service.AlibabaSmsImpl;
 import org.dromara.sms4j.api.SmsBlend;
 import org.dromara.sms4j.api.entity.SmsResponse;
-import org.dromara.sms4j.core.factory.SmsFactory;
-import org.dromara.sms4j.javase.config.SEInitializer;
-import org.dromara.sms4j.provider.config.SmsConfig;
 import org.noear.solon.annotation.Component;
 import org.noear.solon.annotation.Init;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.UndeclaredThrowableException;
 import java.util.LinkedHashMap;
 import java.util.List;
 
@@ -87,6 +86,7 @@ public class AliyunSmsChannelClientImpl implements SmsChannelClient {
 
         smsBlend=null; //清理之前的
         if(!isSetConfig()){
+            log.info("阿里云短信通道未配置，跳过初始化");
             return;
         }
 
@@ -96,10 +96,10 @@ public class AliyunSmsChannelClientImpl implements SmsChannelClient {
             alibabaConfig.setAccessKeyId(newConfig.getAccessKeyId());
             alibabaConfig.setAccessKeySecret(newConfig.getAccessKeySecret());
             alibabaConfig.setSignature(getDefaultSignName());
-            SEInitializer.initializer().fromConfig(new SmsConfig(), CollectionUtil.newArrayList(alibabaConfig));
-            smsBlend = SmsFactory.getSmsBlend(alibabaConfig.getConfigId());
+            smsBlend = initSmsBlend(alibabaConfig, () -> new AlibabaSmsImpl(alibabaConfig));
+            log.info("阿里云短信通道初始化完成，ready={}", smsBlend != null);
         }catch (Exception ex){
-
+            log.error("阿里云短信初始化失败", ex);
         }
 
     }
@@ -122,7 +122,14 @@ public class AliyunSmsChannelClientImpl implements SmsChannelClient {
                 }
             }
         } catch (Exception e) {
-            throw new CommonException(e.getMessage());
+            // sms4j 通过反射代理调用厂商实现，异常会被 InvocationTargetException 包一层，这里剥开取真实原因
+            Throwable cause = e;
+            while ((cause instanceof InvocationTargetException || cause instanceof UndeclaredThrowableException)
+                    && cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            log.error("阿里云短信发送失败", cause);
+            throw new CommonException(cause.getMessage());
         }
     }
 

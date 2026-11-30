@@ -133,6 +133,10 @@ public class RuntimeNativeRegistrarImpl implements RuntimeNativeRegistrar {
             // 且 JSON 里带 @class 类型信息，StpUtil 用到的 stp/dao/session 等类都要能按名加载，
             // 因此按包整包注册而非逐个列举
             {cn.dev33.satoken.session.SaSession.class, "cn/dev33/satoken/"},
+            // sms4j：SEInitializer.fromConfig 用 java.beans.Introspector 反射读取各厂商配置
+            // （AlibabaConfig/TencentConfig 等）的全部 getter 再转成 Map，未注册时内省拿不到
+            // 属性并抛异常，短信通道 smsBlend 恒为 null，表现为 not configured yet
+            {org.dromara.sms4j.provider.config.SmsConfig.class, "org/dromara/sms4j/"},
     };
 
     /**

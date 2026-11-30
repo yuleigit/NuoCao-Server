@@ -1,6 +1,5 @@
 package com.nuocao.dev.core.client.sms.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
@@ -14,9 +13,6 @@ import com.nuocao.plugin.dev.api.DevConfigApi;
 import com.nuocao.plugin.dev.api.enums.sms.SmsChannelEnum;
 import org.dromara.sms4j.api.SmsBlend;
 import org.dromara.sms4j.api.entity.SmsResponse;
-import org.dromara.sms4j.core.factory.SmsFactory;
-import org.dromara.sms4j.javase.config.SEInitializer;
-import org.dromara.sms4j.provider.config.SmsConfig;
 import org.noear.solon.annotation.Component;
 import org.noear.solon.annotation.Init;
 
@@ -52,7 +48,7 @@ public class TencentSmsChannelClientImpl implements SmsChannelClient {
 
     @Override
     public String getChannelCode() {
-        return SmsChannelEnum.ALIYUN.getValue();
+        return SmsChannelEnum.TENCENT.getValue();
     }
 
     @Override
@@ -89,20 +85,21 @@ public class TencentSmsChannelClientImpl implements SmsChannelClient {
 
         smsBlend=null; //清理之前的
         if(!isSetConfig()){
+            log.info("腾讯云短信通道未配置，跳过初始化");
             return;
         }
 
         try {
-           org.dromara.sms4j.tencent.config.TencentConfig tencentConfig = new org.dromara.sms4j.tencent.config.TencentConfig();
+            org.dromara.sms4j.tencent.config.TencentConfig tencentConfig = new org.dromara.sms4j.tencent.config.TencentConfig();
             tencentConfig.setConfigId(config.getSecretId());
             tencentConfig.setAccessKeyId(config.getSecretId());
             tencentConfig.setAccessKeySecret(config.getSecretKey());
             tencentConfig.setSignature(config.getDefaultSignName());
             tencentConfig.setSdkAppId(config.getDefaultSdkAppId());
-            SEInitializer.initializer().fromConfig(new SmsConfig(), CollectionUtil.newArrayList(tencentConfig));
-            smsBlend = SmsFactory.getSmsBlend(tencentConfig.getConfigId());
+            smsBlend = initSmsBlend(tencentConfig, () -> new org.dromara.sms4j.tencent.service.TencentSmsImpl(tencentConfig));
+            log.info("腾讯云短信通道初始化完成，ready={}", smsBlend != null);
         }catch (Exception ex){
-
+            log.error("腾讯云短信初始化失败", ex);
         }
 
     }

@@ -1,13 +1,19 @@
 package com.nuocao.dev.core.client.sms;
 
+import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.json.JSONObject;
 import com.nuocao.common.constants.Constants;
 import com.nuocao.common.utils.ConvertUtils;
+import org.dromara.sms4j.api.SmsBlend;
+import org.dromara.sms4j.api.universal.SupplierConfig;
+import org.dromara.sms4j.javase.config.SEInitializer;
+import org.dromara.sms4j.provider.config.SmsConfig;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * 短信通道客户端
@@ -36,6 +42,18 @@ public interface SmsChannelClient {
      * 重载配置，一般在修改万配置文件后调用
      */
     void reloadConfig();
+
+    /**
+     * 初始化厂商通道实现：先加载 sms4j 基础环境，再由各厂商提供自己的实现类。
+     * 不使用 SmsFactory 的动态代理，代理层会把原始异常包装成 InvocationTargetException 并丢弃 cause
+     * @param supplierConfig 厂商配置
+     * @param creator 厂商实现构造
+     * @return 通道实现
+     */
+    default SmsBlend initSmsBlend(SupplierConfig supplierConfig, Supplier<SmsBlend> creator) {
+        SEInitializer.initializer().fromConfig(new SmsConfig(), CollectionUtil.newArrayList(supplierConfig));
+        return creator.get();
+    }
 
 
     /**

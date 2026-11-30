@@ -827,4 +827,63 @@ CREATE TABLE `sys_user_permission`  (
 -- ----------------------------
 INSERT INTO `sys_user_permission` VALUES (455168398222675968, 'role', 403838071521120256, '[378675820795498492, 378737168699052032, 378737168720023552]', '1', 0, '1', '2026-09-09 13:37:43', '1', '2026-10-09 16:13:05');
 
+-- ----------------------------
+-- Table structure for sys_mfa
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_mfa`;
+CREATE TABLE `sys_mfa`  (
+                            `tenant_id` bigint(20) NOT NULL DEFAULT 0 COMMENT '租户 id；单租户或accountg可留0',
+                            `owner_type` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'account(账号级) / user(用户级)',
+                            `owner_id` bigint(20) NOT NULL COMMENT '主体 id：account_id 或 user_id',
+                            `owner_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '主体名称快照（账号名/用户名），仅用于排查与一致性断言',
+                            `secret_cipher` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'AES-256-GCM 密文信封：v{keyVersion}:base64(iv||ciphertext||tag)',
+                            `cipher_version` tinyint(3) UNSIGNED NOT NULL DEFAULT 1 COMMENT '加密密钥版本，用于密钥轮换',
+                            `status` tinyint(3) UNSIGNED NOT NULL DEFAULT 1 COMMENT '1(已生成密钥未验码) / 9 / 4',
+                            `algorithm` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'SHA1' COMMENT '协议快照：HMAC 算法（SHA1/SHA256/SHA512）',
+                            `digits` tinyint(3) UNSIGNED NOT NULL DEFAULT 6 COMMENT '协议快照：验证码位数（6/8）',
+                            `period_seconds` smallint(5) UNSIGNED NOT NULL DEFAULT 30 COMMENT '协议快照：时间步长（秒）',
+                            `last_accepted_step` bigint(20) NOT NULL DEFAULT -1 COMMENT '防重放：已消费的最大时间步；只允许 UPDATE ... WHERE last_accepted_step < ?',
+                            `clock_offset_steps` int(11) NOT NULL DEFAULT 0 COMMENT '最近一次成功校验的时间步偏差，仅遥测，不参与放行判定',
+                            `recovery_hashes` varchar(2048) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '备用码的 SHA-256(hex) JSON 数组，用掉一条删一条',
+                            `failed_attempts` int(10) UNSIGNED NOT NULL DEFAULT 0 COMMENT '连续校验失败次数（账号级软锁用，成功清零）',
+                            `locked_until` datetime(3) NULL DEFAULT NULL COMMENT '账号级软锁到期时间，建议不超过 5 分钟',
+                            `bind_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '待绑定 状态下的本次绑定随机 id，confirm 必须匹配',
+                            `bind_expires_at` datetime(3) NULL DEFAULT NULL COMMENT 'bind_id 有效期，过期需重新发起绑定',
+                            `activated_at` datetime(3) NULL DEFAULT NULL COMMENT '最近一次绑定成功时间',
+                            `last_used_at` datetime(3) NULL DEFAULT NULL COMMENT '最近一次 2FA 登录成功时间',
+                            `delete_flag` tinyint(4) NOT NULL DEFAULT 0 COMMENT '删除标识',
+                            `create_user` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '创建人',
+                            `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+                            `update_user` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '更新人',
+                            `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+                            PRIMARY KEY (`tenant_id`, `owner_type`, `owner_id`) USING BTREE,
+                            INDEX `idx_owner_name`(`owner_name`) USING BTREE,
+                            INDEX `idx_status_bind`(`status`, `bind_expires_at`) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = 'TOTP 第二因子（多租户/多级别）' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Table structure for sys_mfa_event
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_mfa_event`;
+CREATE TABLE `sys_mfa_event`  (
+                                  `id` bigint(20) UNSIGNED NOT NULL,
+                                  `tenant_id` bigint(20) NOT NULL DEFAULT 0 COMMENT '租户 id；单租户或account留0',
+                                  `owner_type` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '主体类型：account ,user',
+                                  `owner_id` bigint(20) NOT NULL COMMENT '主体 id：account_id 或 user_id',
+                                  `event` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'bind_init/bind_confirm/bind_fail/verify_ok/verify_fail/locked/unbind/recovery_used',
+                                  `ref_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT 'mfaReqId 或 bindId（辅助排查，不是鉴权依据）',
+                                  `ip` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '操作人IP',
+                                  `user_agent` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL,
+                                  `detail` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '不含 secret / 验证码',
+                                  `delete_flag` tinyint(4) NOT NULL DEFAULT 0 COMMENT '删除标识',
+                                  `create_user` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '创建人：USER / 操作人 id / SYSTEM',
+                                  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+                                  `update_user` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '更新人',
+                                  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+                                  PRIMARY KEY (`id`) USING BTREE,
+                                  INDEX `idx_owner_created`(`tenant_id`, `owner_type`, `owner_id`, `create_time`) USING BTREE,
+                                  INDEX `idx_event_created`(`event`, `create_time`) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = 'MFA 审计事件（只增不改）' ROW_FORMAT = Dynamic;
+
+
 SET FOREIGN_KEY_CHECKS = 1;

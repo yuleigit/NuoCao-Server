@@ -6,6 +6,8 @@
 
  前端仓库：[element-plus-admin-mini（nuocao 分支）](https://github.com/admin-mini/element-plus-admin-mini/tree/nuocao)
 
+ 在线演示：<https://demo.nuocao.com> · 账号 `superAdmin` / 密码 `123456`
+
 ---
 
 ## 项目特点
@@ -101,6 +103,24 @@ tenant:
 
 详见 [`nuocao-websocket/README.md`](nuocao-websocket/README.md)，前端接入见 [`docs/websocket-frontend.md`](docs/websocket-frontend.md)，示例见 `nuocao-plugin/nuocao-plugin-ws`。
 
+### 11. AOT / GraalVM Native 支持
+
+支持通过 Solon AOT + GraalVM `native-image` 编译为**原生可执行文件**：无需安装 JVM，启动更快、内存占用更低，适合容器化部署与小内存机器。
+
+- **AOT 元数据**：`-Paot` 走 `solon-maven-plugin` 的 `process-aot` 生成 AOT 元数据，不编译原生镜像
+- **反射 / 资源补全**：`nuocao-server` 下的 `RuntimeNativeRegistrarImpl` 在构建期统一登记框架与第三方库所需的反射类、资源文件、mapper 的 JDK 动态代理及 lambda 序列化，覆盖 MyBatis-Flex、Sa-Token、Beetl、sms4j 等
+- **运行期兼容**：`NativeJndiDnsSupport` 在容器启动前接管 JNDI，规避 Windows 下 netty 通过 JNDI 探测系统 DNS 在 native 镜像中抛 NPE 的问题；数据源与 Redis 均按 IP 直连，不依赖该 DNS 列表
+
+```bash
+# 编译原生可执行文件（需要 GraalVM JDK 17+ 并安装 native-image）
+mvn -Pnative clean package -DskipTests
+
+# 产物：Linux/macOS 为 nuocao-server/target/nuocao，Windows 为 nuocao-server/target/nuocao.exe
+./nuocao-server/target/nuocao
+```
+
+> 原生镜像仅注册构建期可达的代码，新增依赖若大量依赖反射，需在 `RuntimeNativeRegistrarImpl` 中补充注册。
+
 ---
 
 ## 后端运行环境
@@ -119,6 +139,7 @@ tenant:
 - 文件存储：本地、MinIO、阿里云 OSS、腾讯云 COS
 - 数据库：MySQL 为主，另预留 PostgreSQL、达梦、人大金仓、Oracle、MSSQL 依赖（默认注释，按需开启）
 - 短信 / 邮件：阿里云、腾讯云
+- 原生镜像：GraalVM JDK 17+（安装 `native-image` 后使用 `-Pnative` 构建 AOT 原生可执行文件）
 
 前端环境（独立仓库）：
 

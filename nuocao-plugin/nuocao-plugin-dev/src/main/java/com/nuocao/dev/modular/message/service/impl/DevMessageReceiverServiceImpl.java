@@ -4,6 +4,7 @@ import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.row.Db;
 import com.nuocao.common.cache.CacheUtils;
 import com.nuocao.common.exception.CommonException;
+import com.nuocao.common.mapper.LambdaQueryWrapperX;
 import com.nuocao.common.utils.LocalDateTimeUtils;
 import com.nuocao.common.utils.NumberUtils;
 import com.nuocao.common.utils.collection.CollectionUtils;
@@ -51,10 +52,10 @@ public class DevMessageReceiverServiceImpl implements DevMessageReceiverService 
         if(NumberUtils.isLeZero(userId)){
             return 0L;
         }
-        //读取短信数量缓存
+        //读取未读短信数量缓存,缓存30分钟
         String key =UNREAD_COUNT_CACHE_PREFIX+userId;
-        return cacheUtils.getOrSetObject(key,Long.class,()->{
-            Long count = mapper.selectCountByQuery(new QueryWrapper().eq(DevMessageReceiver::getReceiverUserId,userId)
+        return cacheUtils.getOrSetObject(key,Long.class,60*30,()->{
+            Long count = mapper.selectCountByQuery(new LambdaQueryWrapperX<DevMessageReceiver>().selectX(DevMessageReceiver::getId).eq(DevMessageReceiver::getReceiverUserId,userId)
                     .eq(DevMessageReceiver::getRead,0));
             return count;
         });
@@ -66,9 +67,9 @@ public class DevMessageReceiverServiceImpl implements DevMessageReceiverService 
         if(NumberUtils.isLeZero(userId)){
             return 0L;
         }
-        //读取短信数量缓存
+        //读取短信数量缓存,缓存30分钟
         String key =COUNT_CACHE_PREFIX+userId;
-        return cacheUtils.getOrSetObject(key,Long.class,()->{
+        return cacheUtils.getOrSetObject(key,Long.class,60*30,()->{
             return mapper.selectCountByQuery(new QueryWrapper().eq(DevMessageReceiver::getReceiverUserId,userId));
         });
     }

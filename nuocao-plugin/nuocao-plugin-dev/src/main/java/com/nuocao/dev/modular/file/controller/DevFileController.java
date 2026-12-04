@@ -5,11 +5,13 @@ import com.nuocao.common.annotation.CommonLog;
 import com.nuocao.common.page.PageResult;
 import com.nuocao.common.pojo.CommonResult;
 import com.nuocao.common.pojo.CommonValidList;
+import com.nuocao.dev.modular.file.convert.DevFileConvert;
 import com.nuocao.dev.modular.file.entity.DevFile;
 import com.nuocao.dev.modular.file.param.DevFileIdParam;
 import com.nuocao.dev.modular.file.param.DevFileListParam;
 import com.nuocao.dev.modular.file.param.DevFilePageParam;
 import com.nuocao.dev.modular.file.param.DevFileUrlListParam;
+import com.nuocao.dev.modular.file.result.DevFileResult;
 import com.nuocao.dev.modular.file.service.DevFileService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -91,8 +93,8 @@ public class DevFileController {
     @Get
     @SaCheckPermission("dev:file:query")
     @Mapping("/dev/file/page")
-    public CommonResult<PageResult<DevFile>> page(DevFilePageParam devFilePageParam) {
-        return CommonResult.data(devFileService.page(devFilePageParam));
+    public CommonResult<PageResult<DevFileResult>> page(DevFilePageParam devFilePageParam) {
+        return CommonResult.data(DevFileConvert.INSTANCE.convertPage(devFileService.page(devFilePageParam)));
     }
 
     /**
@@ -102,8 +104,8 @@ public class DevFileController {
     @Get
     @SaCheckPermission("dev:file:query")
     @Mapping("/dev/file/list")
-    public CommonResult<List<DevFile>> list(DevFileListParam devFileListParam) {
-        return CommonResult.data(devFileService.list(devFileListParam));
+    public CommonResult<List<DevFileResult>> list(DevFileListParam devFileListParam) {
+        return CommonResult.data(DevFileConvert.INSTANCE.convertList(devFileService.list(devFileListParam)));
     }
 
     /**
@@ -136,8 +138,8 @@ public class DevFileController {
     @ApiOperation("获取文件详情")
     @Get
     @Mapping("/dev/file/detail")
-    public CommonResult<DevFile> detail(@Validated DevFileIdParam devFileIdParam) {
-        return CommonResult.data(devFileService.detail(devFileIdParam));
+    public CommonResult<DevFileResult> detail(@Validated DevFileIdParam devFileIdParam) {
+        return CommonResult.data(DevFileConvert.INSTANCE.convert(devFileService.detail(devFileIdParam)));
     }
 
     /**

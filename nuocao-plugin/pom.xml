@@ -24,6 +24,8 @@
         <module>nuocao-plugin-dev</module>
         <!-- WebSocket 示例插件 -->
         <module>nuocao-plugin-ws</module>
+        <!-- AI 助手与知识库插件 -->
+        <module>nuocao-plugin-ai</module>
     </modules>
 
 </project>

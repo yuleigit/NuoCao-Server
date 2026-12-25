@@ -161,6 +161,12 @@
             <artifactId>nuocao-plugin-sys</artifactId>
         </dependency>
 
+        <!-- AI 助手与知识库插件（真卸载时删这一块） -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-plugin-ai</artifactId>
+        </dependency>
+
         <!-- jackson序列化工具 -->
         <dependency>
             <groupId>org.noear</groupId>

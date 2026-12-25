@@ -1,0 +1,17 @@
+.git
+.idea
+docs
+logs
+*.iml
+
+# 各模块 target 内容很大（native 产物 200MB+），只保留启动模块的 jar
+*/target/*
+*/*/target/*
+!nuocao-server/target/*.jar
+target/*
+
+# 演示运行数据与导出包
+deploy/app
+deploy/runtime
+deploy/dist
+data/sql

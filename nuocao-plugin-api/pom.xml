@@ -22,6 +22,8 @@
         <module>nuocao-plugin-dev-api</module>
         <!-- 代码生成插件API -->
         <module>nuocao-plugin-gen-api</module>
+        <!-- AI 插件API -->
+        <module>nuocao-plugin-ai-api</module>
     </modules>
 
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.nuocao</groupId>
+        <artifactId>nuocao</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>nuocao-ai</artifactId>
+    <packaging>pom</packaging>
+    <description>AI 能力模块：核心抽象 + 供应商实现（与 nuocao-plugin 同级）</description>
+
+    <modules>
+        <!-- 核心抽象：端口接口 + 领域模型 + 纯逻辑（零框架依赖） -->
+        <module>nuocao-ai-core</module>
+        <!-- 供应商实现：对话 / 向量 / 重排的 HTTP 协议适配 -->
+        <module>nuocao-ai-engine</module>
+    </modules>
+
+</project>

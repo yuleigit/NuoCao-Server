@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.nuocao</groupId>
+        <artifactId>nuocao-ai</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>nuocao-ai-engine</artifactId>
+    <packaging>jar</packaging>
+    <description>AI 引擎实现：模型交互（native HTTP / 预留 solon-ai）</description>
+
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <junit.version.ai>5.10.2</junit.version.ai>
+        <!-- 与 nuocao-ai-core 保持一致 -->
+        <jackson.version.ai>2.17.2</jackson.version.ai>
+    </properties>
+
+    <dependencies>
+        <!-- 只依赖接口 -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-ai-core</artifactId>
+        </dependency>
+
+        <!--
+            JSON：向量化/重排的请求体与响应解析。
+            core 里也有 jackson（compile 作用域会传递过来），这里显式声明，
+            保证本模块可被独立引用时依赖完整，不依赖传递作用域的偶然性。
+        -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>${jackson.version.ai}</version>
+        </dependency>
+
+        <!-- Solon 注解（@Component / @Configuration / @Bean） -->
+        <dependency>
+            <groupId>org.noear</groupId>
+            <artifactId>solon</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version.ai}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

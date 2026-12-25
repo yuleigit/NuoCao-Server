@@ -87,6 +87,8 @@
     <modules>
         <!-- 基础工具模块 -->
         <module>nuocao-common</module>
+        <!-- AI 能力模块（聚合）：core 抽象 + engine 实现 -->
+        <module>nuocao-ai</module>
         <!-- WebSocket 通信模块 -->
         <module>nuocao-websocket</module>
         <!-- 功能插件模块 -->
@@ -135,6 +137,32 @@
             <dependency>
                 <groupId>com.nuocao</groupId>
                 <artifactId>nuocao-data-access</artifactId>
+                <version>${nuocao.version}</version>
+            </dependency>
+
+
+            <!-- nuocao-ai-core -->
+            <dependency>
+                <groupId>com.nuocao</groupId>
+                <artifactId>nuocao-ai-core</artifactId>
+                <version>${nuocao.version}</version>
+            </dependency>
+            <!-- nuocao-ai-engine -->
+            <dependency>
+                <groupId>com.nuocao</groupId>
+                <artifactId>nuocao-ai-engine</artifactId>
+                <version>${nuocao.version}</version>
+            </dependency>
+            <!-- nuocao-plugin-ai -->
+            <dependency>
+                <groupId>com.nuocao</groupId>
+                <artifactId>nuocao-plugin-ai</artifactId>
+                <version>${nuocao.version}</version>
+            </dependency>
+            <!-- nuocao-plugin-ai-api -->
+            <dependency>
+                <groupId>com.nuocao</groupId>
+                <artifactId>nuocao-plugin-ai-api</artifactId>
                 <version>${nuocao.version}</version>
             </dependency>
 

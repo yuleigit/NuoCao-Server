@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.nuocao</groupId>
+        <artifactId>nuocao-plugin</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>nuocao-plugin-ai</artifactId>
+    <packaging>jar</packaging>
+    <description>AI 助手与知识库插件：业务实现</description>
+
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <poi.version.ai>4.1.1</poi.version.ai>
+        <pdfbox.version.ai>2.0.27</pdfbox.version.ai>
+        <caffeine.version.ai>3.1.8</caffeine.version.ai>
+        <postgresql.version.ai>42.7.5</postgresql.version.ai>
+    </properties>
+
+    <dependencies>
+        <!-- 接口 + 纯逻辑 -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-ai-core</artifactId>
+        </dependency>
+        <!-- 对外契约 -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-plugin-ai-api</artifactId>
+        </dependency>
+        <!-- 模型实现（运行时选择；换引擎只改这一行） -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-ai-engine</artifactId>
+        </dependency>
+
+        <!-- 宿主能力 -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-plugin-dev-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-plugin-auth-api</artifactId>
+        </dependency>
+        <!--
+            技能体系需要查用户（只读示例技能 UserQuerySkill）与运行时权限判断。
+            只依赖 -api 模块（接口 + DTO），不依赖 sys 的实现，不会造成插件间循环。
+        -->
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-plugin-sys-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.nuocao</groupId>
+            <artifactId>nuocao-data-access</artifactId>
+        </dependency>
+
+        <!-- Solon -->
+        <dependency>
+            <groupId>org.noear</groupId>
+            <artifactId>solon</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.noear</groupId>
+            <artifactId>solon-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.noear</groupId>
+            <artifactId>solon-web-sse</artifactId>
+        </dependency>
+
+        <!-- 鉴权与权限码 -->
+        <dependency>
+            <groupId>cn.dev33</groupId>
+            <artifactId>sa-token-solon-plugin</artifactId>
+        </dependency>
+
+        <!-- ORM -->
+        <dependency>
+            <groupId>com.mybatis-flex</groupId>
+            <artifactId>mybatis-flex-solon-plugin</artifactId>
+        </dependency>
+
+        <!-- 文档解析：POI 版本与 easypoi 传递依赖对齐（4.1.1） -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version.ai}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-scratchpad</artifactId>
+            <version>${poi.version.ai}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version.ai}</version>
+        </dependency>
+
+        <!-- 本地缓存 -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+            <version>${caffeine.version.ai}</version>
+        </dependency>
+
+        <!-- PG 驱动 -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>${postgresql.version.ai}</version>
+        </dependency>
+
+        <!-- 日志 -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+
+        <!-- 测试 -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.10.2</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

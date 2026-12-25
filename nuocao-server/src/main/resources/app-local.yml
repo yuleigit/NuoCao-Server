@@ -29,6 +29,96 @@ nuocao.datasource:
       jdbcUrl: "jdbc:mysql://localhost:3306/nuocao?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&useInformationSchema=true"
       username: "root"
       password: "7758521"
+    # AI 独立 PG 库（enabled=false 时不会被读取）
+    ai:
+      driverClassName: "org.postgresql.Driver"
+      jdbcUrl: "jdbc:postgresql://127.0.0.1:5433/nuocao_ai?stringtype=unspecified"
+      username: "nuocao_ai"
+      password: "nuocao_ai_pwd"
+
+#########################################
+# AI 模块配置
+#########################################
+nuocao.ai:
+  enabled: true
+  mode: anthropic
+  # 技能体系（agent-skm）：关闭时对话走原路径、/ai/skill/** 404。
+  # 本地开发默认开启便于联调；protected 环境请显式配置。
+  skill:
+    enabled: true
+    db-enabled: true
+    reserved-prefix: "nuocao."
+    max-rounds: 3
+    max-per-round: 1
+    max-result-chars: 4000
+    quota:
+      user-daily: 500
+      assistant-rpm: 30
+      session: 50
+  llm:
+    base-url: ${AI_BASE_URL:https://api.cysuo.com}
+    model: ${AI_MODEL:deepseek-v4.1-flash}
+    api-key: ${AI_API_KEY:vod-v3/das7cs4oul34hbqv/5ehjodf03wiiycgiqnazxs2s}
+    timeout: 60s
+    first-token-timeout: 15s
+    max-tokens: 4000            # 单次回答上限默认值（助手未配置时用）
+    max-continue-times: 3       # 服务端硬上限：最多续写 3 轮，防无限烧钱
+    temperature: 0.3
+  retrieve:
+    top-n: 8                  # 技术文档一步常被切成 2~3 块，5 条会漏上下文
+    min-coverage: 0.10
+    sort-weight: 0.20
+    max-refs: 8
+    ref-budget-chars: 12000   # 生成代码需要完整规则/字段表
+    max-chars-per-ref: 2000   # 覆盖代码示例段（约 1870 字），截断会导致模型拒答
+    history-budget-chars: 4000
+    hybrid:
+      vector-candidates: 50   # 向量召回候选数
+      literal-candidates: 50  # 字面召回候选数
+      rrf-k: 60               # RRF 融合参数
+  # 向量化与重排（阿里云百炼 MaaS 按量付费地址，实测可用）
+  #
+  # 为什么 key 直接写这里而不是环境变量：本项目按 yml 维护配置，
+  # 环境变量在服务器/容器重启后会丢，反而更难管理。
+  # 生产环境请用 app-pro.yml 覆盖，或改成 ${AI_EMBED_API_KEY:默认值} 占位。
+  #
+  # 维度必须是 1024，与 ai_chunk.embedding 的 vector(1024) 列一致。
+  embedding:
+    model: ${AI_EMBED_MODEL:qwen3.7-text-embedding}
+    base-url: ${AI_EMBED_BASE_URL:https://llm-d5ekz316vohc8gbw.cn-beijing.maas.aliyuncs.com/compatible-mode/v1}
+    api-key: ${AI_EMBED_API_KEY:sk-ws-H.XLMERHM.Uynf.MEUCIDIEVVKquHRQ_LWhUyhhYMucu_wtVNWf56sPGvYYh6Q1AiEAv5UGygOKPgWCh07LqOjMUwX2DfP2YptB6JOUJcSWhdM}
+    dimension: 1024
+  # 重排走同一主机的原生接口（不是 /compatible-mode 下）
+  rerank:
+    model: ${AI_RERANK_MODEL:qwen3.7-text-rerank}
+    base-url: ${AI_RERANK_BASE_URL:https://llm-d5ekz316vohc8gbw.cn-beijing.maas.aliyuncs.com}
+  prompt:
+    textbook-max-tokens: 3000
+    redline-max-tokens: 800
+  # 域外拒答话术：三档分开配，前端按 rejectReason 显示不同提示
+  chat:
+    reject:
+      sensitive: 这个问题我无法回答。如需帮助，请联系管理员。
+      out-of-scope: 这个问题超出了我的知识范围。我只能回答与现有资料相关的问题，如需了解其他内容，建议补充相关文档或联系管理员。
+      no-retrieval: 根据现有资料，我无法回答这个问题。建议补充相关文档或联系管理员。
+    # 会话标题自动提炼
+    title:
+      auto: true            # false = 所有新会话都叫"新对话"
+      mode: ai              # ai = 调模型提炼主题；truncate = 本地截取（不花 token）
+      truncate-length: 20   # truncate 模式下截取的字符数
+      max-length: 200       # 标题最大长度，超出截断
+  security:
+    input-max-chars: 4000
+  knowledge:
+    official-tenant-id: 1
+    official-enabled: true
+  quota:
+    user-daily-tokens: 50000
+    user-daily-requests: 200
+    tenant-monthly-tokens: 5000000
+    assistant-rpm: 60
+    session-max-turns: 30
+    user-single-answer-max-tokens: 2000
 
 #########################################
 # 开发模式，打印sql日志

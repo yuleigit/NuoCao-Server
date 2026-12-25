@@ -5,6 +5,7 @@ import com.mybatisflex.core.audit.ConsoleMessageCollector;
 import com.zaxxer.hikari.HikariDataSource;
 import org.noear.solon.Solon;
 import org.noear.solon.annotation.Bean;
+import org.noear.solon.annotation.Condition;
 import org.noear.solon.annotation.Configuration;
 import org.noear.solon.annotation.Inject;
 
@@ -33,6 +34,22 @@ public class DataSourceConfigure {
             ConsoleMessageCollector consoleMessageCollector = new ConsoleMessageCollector();
             AuditManager.setMessageCollector(consoleMessageCollector);
         }
+        return ds;
+    }
+
+    /**
+     * AI 独立 PG 库。
+     * <p>
+     * 只在 nuocao.ai.enabled=true 时注册：HikariCP 在启动时就建连，
+     * PG 不可用会导致整个应用启动失败。关闭时连这个 Bean 都不存在，
+     * 也就不会有任何连接尝试。
+     */
+    @Bean(name = "ai")
+    @Condition(onExpression = "${nuocao.ai.enabled:false}")
+    public DataSource ai(@Inject("${nuocao.datasource.dynamic.ai}") HikariDataSource ds) {
+        ds.addDataSourceProperty("reWriteBatchedInserts", "true");
+        // PG 的 jsonb 列不接受 varchar 参数，让驱动按服务端推断类型
+        ds.addDataSourceProperty("stringtype", "unspecified");
         return ds;
     }
 

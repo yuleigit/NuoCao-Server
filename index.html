@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="糯草（NuoCao）是基于 Java 17 + Solon 的插件化多租户后台管理框架，内置多租户隔离、可扩展授权、国密 SM2/SM4、2FA 双重验证、代码生成与实时通信，并规划 AI 助手与知识库。">
+<meta name="color-scheme" content="dark">
+<title>糯草 NuoCao · 多租户安全后台管理框架</title>
+<style>
+  :root{
+    --bg: #07100d;
+    --bg-soft: #0b1713;
+    --panel: rgba(255,255,255,.028);
+    --panel-strong: rgba(255,255,255,.045);
+    --line: rgba(150, 235, 200, .13);
+    --line-strong: rgba(150, 235, 200, .24);
+    --text: #e9f5f0;
+    --muted: #93aaa2;
+    --muted-2: #6f8a81;
+    --accent: #3ce0a4;
+    --accent-soft: rgba(60, 224, 164, .12);
+    --accent-2: #79d9ff;
+    --amber: #f2c56b;
+    --amber-soft: rgba(242, 197, 107, .12);
+    --radius: 16px;
+    --radius-sm: 10px;
+    --maxw: 1180px;
+    --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  }
+  *{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; scroll-padding-top: 88px; }
+  body{
+    margin: 0;
+    background:
+      radial-gradient(1100px 620px at 82% -8%, rgba(60,224,164,.14), transparent 60%),
+      radial-gradient(900px 520px at 6% 8%, rgba(121,217,255,.09), transparent 62%),
+      linear-gradient(180deg, #07100d 0%, #07110e 40%, #060d0b 100%);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+  body::before{
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(150,235,200,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(150,235,200,.045) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 78%);
+    z-index: 0;
+  }
+  a{ color: inherit; text-decoration: none; }
+  ::selection{ background: rgba(60,224,164,.3); color: #fff; }
+  .wrap{ width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+  .hero-grid > *, .split > *, .terminal, .code, .mock{ min-width: 0; }
+  .terminal pre, .code pre{ max-width: 100%; }
+
+  /* ---------- nav ---------- */
+  .nav{
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    background: rgba(7,16,13,.72);
+    border-bottom: 1px solid rgba(150,235,200,.08);
+  }
+  .nav-inner{
+    max-width: var(--maxw); margin: 0 auto; padding: 14px 24px;
+    display: flex; align-items: center; gap: 24px;
+  }
+  .brand{ display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+  .brand-mark{
+    width: 32px; height: 32px; border-radius: 9px;
+    display: grid; place-items: center;
+    background: linear-gradient(140deg, #3ce0a4, #1f9d78 62%, #17765d);
+    color: #04231a; font-size: 15px; font-weight: 800;
+    box-shadow: 0 6px 18px rgba(60,224,164,.22);
+  }
+  .brand small{ color: var(--muted-2); font-weight: 500; font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; }
+  .nav-links{ display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; }
+  .nav-links a{
+    padding: 7px 13px; border-radius: 8px; font-size: 14px; color: var(--muted);
+    transition: color .2s, background .2s;
+  }
+  .nav-links a:hover{ color: var(--text); background: rgba(255,255,255,.05); }
+  .nav-links a.active{ color: var(--accent); background: var(--accent-soft); }
+  .nav-ver{
+    font-family: var(--font-mono); font-size: 12px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px;
+    white-space: nowrap;
+  }
+  .repo-menu{ position: relative; flex: 0 0 auto; }
+  .repo-trigger{
+    display: flex; align-items: center; gap: 7px;
+    font-family: inherit; font-size: 14px; color: var(--muted);
+    background: rgba(255,255,255,.03); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 11px; cursor: pointer; white-space: nowrap;
+    transition: color .2s, background .2s, border-color .2s;
+  }
+  .repo-trigger:hover, .repo-menu.open .repo-trigger{
+    color: var(--text); background: rgba(255,255,255,.06); border-color: var(--line-strong);
+  }
+  .repo-trigger > svg{ width: 16px; height: 16px; }
+  .repo-trigger .chev{ width: 12px; height: 12px; transition: transform .2s; }
+  .repo-menu.open .chev{ transform: rotate(180deg); }
+  .repo-dropdown{
+    position: absolute; top: calc(100% + 10px); right: 0; width: 252px; padding: 6px;
+    background: #0b1a15; border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55);
+    opacity: 0; visibility: hidden; transform: translateY(-6px); pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease, visibility .18s;
+  }
+  .repo-menu.open .repo-dropdown{ opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+  .repo-item{ display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 9px; transition: background .18s; }
+  .repo-item:hover{ background: rgba(255,255,255,.05); }
+  .repo-ico{
+    width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: rgba(255,255,255,.05); border: 1px solid var(--line);
+    color: #dceee7; font-family: var(--font-mono); font-size: 14px; font-weight: 800;
+  }
+  .repo-ico svg{ width: 16px; height: 16px; }
+  .repo-gitee{ color: #ff7a7a; background: rgba(255,107,107,.08); border-color: rgba(255,107,107,.22); }
+  .repo-demo{ color: var(--accent); background: var(--accent-soft); border-color: rgba(60,224,164,.22); }
+  .repo-item .repo-text{ min-width: 0; }
+  .repo-item b{ display: block; font-size: 13px; font-weight: 600; color: #e4f2ec; }
+  .repo-item small{ display: block; font-size: 11px; color: var(--muted-2); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .repo-item .ext{ margin-left: auto; width: 12px; height: 12px; color: var(--muted-2); flex: 0 0 12px; }
+  .repo-sep{ height: 1px; margin: 5px 8px; background: rgba(150,235,200,.1); }
+
+  /* ---------- hero ---------- */
+  .hero{ padding: 76px 0 60px; }
+  .hero-grid{ display: grid; grid-template-columns: 1.06fr .94fr; gap: 52px; align-items: center; }
+  .eyebrow{
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--accent);
+    background: var(--accent-soft); border: 1px solid rgba(60,224,164,.24);
+    padding: 6px 12px; border-radius: 999px; margin-bottom: 20px;
+  }
+  .eyebrow i{ width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  h1{
+    margin: 0 0 18px;
+    font-size: clamp(2.5rem, 5.2vw, 4.1rem);
+    line-height: 1.12; letter-spacing: -1.4px; font-weight: 800;
+  }
+  h1 .grad{
+    background: linear-gradient(100deg, #5ff0b8 0%, #3ce0a4 42%, #79d9ff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero-lead{ color: var(--muted); font-size: 17px; max-width: 560px; margin: 0 0 26px; }
+  .hero-lead strong{ color: #cfe8de; font-weight: 600; }
+  .highlights{ list-style: none; display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 0 0 18px; padding: 0; }
+  .highlights li{ display: flex; align-items: center; gap: 7px; font-size: 13px; color: #b9d2c8; }
+  .highlights li::before{
+    content: ""; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 8px rgba(60,224,164,.55);
+  }
+  .highlights li.hl-plan{ color: var(--amber); }
+  .highlights li.hl-plan::before{ background: var(--amber); box-shadow: 0 0 8px rgba(242,197,107,.5); }
+  .cta{ display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+  .btn{
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 20px; border-radius: 10px; font-size: 14.5px; font-weight: 600;
+    border: 1px solid transparent; cursor: pointer; transition: transform .2s, box-shadow .2s, background .2s, border-color .2s;
+  }
+  .btn:hover{ transform: translateY(-2px); }
+  .btn-primary{
+    background: linear-gradient(135deg, #49e9ae, #22b98a);
+    color: #04241b; box-shadow: 0 8px 24px rgba(60,224,164,.22);
+  }
+  .btn-ghost{ background: rgba(255,255,255,.035); border-color: var(--line); color: var(--text); }
+  .btn-ghost:hover{ border-color: var(--line-strong); background: rgba(255,255,255,.06); }
+  .chips{ display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip{
+    font-family: var(--font-mono); font-size: 12px; color: var(--muted);
+    border: 1px solid var(--line); background: rgba(255,255,255,.02);
+    padding: 4px 10px; border-radius: 999px;
+  }
+  .chip b{ color: #b9d8cc; font-weight: 600; }
+
+  .terminal{
+    border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+    background: linear-gradient(180deg, rgba(11,26,21,.96), rgba(7,17,14,.98));
+    box-shadow: 0 28px 70px rgba(0,0,0,.5), 0 0 0 1px rgba(60,224,164,.04) inset;
+  }
+  .terminal-bar{
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 14px; border-bottom: 1px solid rgba(150,235,200,.1);
+    background: rgba(255,255,255,.02);
+  }
+  .dots{ display: inline-flex; gap: 6px; }
+  .dots i{ width: 9px; height: 9px; border-radius: 50%; background: #2c4038; }
+  .dots i:nth-child(1){ background: #ff6b6b; } .dots i:nth-child(2){ background: #f2c56b; } .dots i:nth-child(3){ background: #3ce0a4; }
+  .terminal-title{ font-family: var(--font-mono); font-size: 12px; color: var(--muted-2); margin-left: 2px; }
+  .terminal pre{
+    margin: 0; padding: 20px 18px 22px; overflow-x: auto;
+    font-family: var(--font-mono); font-size: 12.5px; line-height: 1.75; color: #a8c8bb;
+  }
+  .terminal .p{ color: var(--accent); }
+  .terminal .c{ color: #5f7d73; }
+  .terminal .g{ color: #6fe6b7; }
+  .terminal .y{ color: var(--amber); }
+
+  /* ---------- stats ---------- */
+  .stats{
+    margin-top: 52px; display: grid; grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+    background: rgba(255,255,255,.018);
+  }
+  .stat{ padding: 20px 22px; border-right: 1px solid rgba(150,235,200,.08); }
+  .stat:last-child{ border-right: 0; }
+  .stat b{ display: block; font-size: 25px; font-weight: 700; color: #dff7ec; letter-spacing: -.5px; }
+  .stat span{ font-size: 13px; color: var(--muted-2); }
+
+  /* ---------- common section ---------- */
+  section{ position: relative; }
+  .section{ padding: 86px 0; }
+  .section-head{ max-width: 720px; margin-bottom: 40px; }
+  .section-head .eyebrow{ margin-bottom: 14px; }
+  h2{ margin: 0 0 12px; font-size: clamp(1.8rem, 3.2vw, 2.5rem); line-height: 1.24; letter-spacing: -.8px; }
+  h2 .grad{
+    background: linear-gradient(100deg, #5ff0b8, #79d9ff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .section-head p{ margin: 0; color: var(--muted); font-size: 15.5px; }
+  .divider{ height: 1px; background: linear-gradient(90deg, transparent, rgba(150,235,200,.18), transparent); }
+
+  /* ---------- feature cards ---------- */
+  .cards{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card{
+    position: relative;
+    background: linear-gradient(160deg, rgba(255,255,255,.045), rgba(255,255,255,.018));
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 24px 22px;
+    transition: transform .25s, border-color .25s, box-shadow .25s;
+  }
+  .card:hover{
+    transform: translateY(-3px);
+    border-color: rgba(60,224,164,.34);
+    box-shadow: 0 16px 40px rgba(0,0,0,.28);
+  }
+  .card-top{ display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .ico{
+    width: 40px; height: 40px; flex: 0 0 40px; border-radius: 10px;
+    display: grid; place-items: center;
+    background: linear-gradient(150deg, rgba(60,224,164,.18), rgba(60,224,164,.05));
+    border: 1px solid rgba(60,224,164,.22); color: var(--accent);
+  }
+  .ico svg{ width: 20px; height: 20px; }
+  .card h3{ margin: 0; font-size: 16px; font-weight: 650; letter-spacing: .1px; }
+  .card p{ margin: 0; color: var(--muted); font-size: 13.8px; line-height: 1.72; }
+  .tag{
+    margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    color: var(--muted); border: 1px solid var(--line); white-space: nowrap;
+  }
+  .tag-opt{ color: var(--accent-2); border-color: rgba(121,217,255,.24); background: rgba(121,217,255,.06); }
+  .tag-plan{ color: var(--amber); border-color: rgba(242,197,107,.3); background: var(--amber-soft); }
+
+  /* ---------- split ---------- */
+  .split{ display: grid; grid-template-columns: 1.02fr .98fr; gap: 44px; align-items: start; }
+  .split-arch{ grid-template-columns: 1.25fr .75fr; }
+  .checks{ list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 13px; }
+  .checks li{ display: flex; gap: 11px; color: var(--muted); font-size: 14.5px; line-height: 1.65; }
+  .checks li svg{ flex: 0 0 18px; width: 18px; height: 18px; margin-top: 3px; color: var(--accent); }
+  .checks li b{ color: #d3e9e0; font-weight: 600; }
+
+  .code{
+    border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+    background: linear-gradient(180deg, rgba(10,24,19,.97), rgba(7,16,13,.99));
+    box-shadow: 0 18px 50px rgba(0,0,0,.32);
+  }
+  .code-bar{
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    border-bottom: 1px solid rgba(150,235,200,.09); background: rgba(255,255,255,.02);
+  }
+  .code-bar .name{ font-family: var(--font-mono); font-size: 12px; color: var(--muted-2); }
+  .copy{
+    margin-left: auto; font-family: var(--font-sans); font-size: 12px; color: var(--muted);
+    background: rgba(255,255,255,.04); border: 1px solid var(--line);
+    border-radius: 7px; padding: 3px 10px; cursor: pointer; transition: color .2s, border-color .2s;
+  }
+  .copy:hover{ color: var(--accent); border-color: rgba(60,224,164,.35); }
+  .code pre{
+    margin: 0; padding: 18px 18px 20px; overflow-x: auto;
+    font-family: var(--font-mono); font-size: 12.5px; line-height: 1.78; color: #a9c9bc;
+  }
+  .code .k{ color: #79d9ff; }
+  .code .s{ color: #8fe3bb; }
+  .code .n{ color: var(--amber); }
+  .code .cm{ color: #5f7d73; }
+
+  /* identity diagram */
+  .identity{
+    margin-top: 26px; padding: 20px; border: 1px solid rgba(150,235,200,.1);
+    border-radius: 12px; background: rgba(255,255,255,.018);
+  }
+  .identity-label{ font-size: 12px; color: var(--muted-2); letter-spacing: .6px; margin-bottom: 14px; }
+  .identity-row{ display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .node{
+    padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line-strong);
+    background: rgba(60,224,164,.06); font-size: 13px; color: #cfe9df;
+  }
+  .node small{ display: block; font-size: 11px; color: var(--muted-2); font-family: var(--font-mono); }
+  .node-out{ background: rgba(121,217,255,.05); border-color: rgba(121,217,255,.24); }
+  .identity-arrow{ color: var(--muted-2); font-size: 18px; }
+  .identity-targets{ display: grid; gap: 8px; }
+  .identity-note{ margin-top: 14px; font-size: 12px; color: var(--muted-2); text-align: center; }
+
+  /* ---------- security flow ---------- */
+  .flow{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 26px; }
+  .step{
+    position: relative; padding: 20px 18px 18px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: linear-gradient(160deg, rgba(255,255,255,.04), rgba(255,255,255,.015));
+  }
+  .step .num{
+    display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+    background: var(--accent-soft); color: var(--accent);
+    font-family: var(--font-mono); font-size: 12px; margin-bottom: 12px;
+  }
+  .step h4{ margin: 0 0 6px; font-size: 14.5px; font-weight: 650; }
+  .step p{ margin: 0; font-size: 12.8px; color: var(--muted); line-height: 1.65; }
+  .step:not(:last-child)::after{
+    content: "→"; position: absolute; right: -13px; top: 50%; transform: translateY(-50%);
+    color: rgba(60,224,164,.45); font-size: 15px; z-index: 1;
+  }
+  .security-grid{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .mini{ border: 1px solid var(--line); border-radius: 12px; padding: 20px; background: rgba(255,255,255,.02); }
+  .mini h4{ margin: 0 0 8px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .mini h4 svg{ width: 17px; height: 17px; color: var(--accent); }
+  .mini p{ margin: 0; font-size: 13.4px; color: var(--muted); line-height: 1.7; }
+  .mini code{
+    font-family: var(--font-mono); font-size: 11.5px; color: #9fe6c5;
+    background: rgba(60,224,164,.08); border-radius: 4px; padding: 1px 5px;
+  }
+  .note{
+    margin-top: 18px; font-size: 13px; color: var(--muted-2);
+    border-left: 2px solid rgba(60,224,164,.4); padding-left: 12px; line-height: 1.7;
+  }
+
+  /* ---------- architecture ---------- */
+  .arch{ display: grid; gap: 10px; }
+  .layer{
+    border: 1px solid var(--line); border-radius: 12px;
+    background: linear-gradient(160deg, rgba(255,255,255,.04), rgba(255,255,255,.015));
+    padding: 16px 18px;
+  }
+  .layer-label{ font-size: 11.5px; color: var(--muted-2); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 11px; }
+  .layer-items{ display: flex; flex-wrap: wrap; gap: 8px; }
+  .mod{
+    font-size: 13px; color: #cfe9df; padding: 7px 12px; border-radius: 8px;
+    background: rgba(60,224,164,.06); border: 1px solid rgba(60,224,164,.16);
+  }
+  .mod small{ display: block; color: var(--muted-2); font-size: 11px; margin-top: 1px; }
+  .mod-blue{ background: rgba(121,217,255,.05); border-color: rgba(121,217,255,.16); }
+  .mod-neutral{ background: rgba(255,255,255,.03); border-color: var(--line); }
+  .arch-arrow{ text-align: center; color: rgba(150,235,200,.35); font-size: 15px; line-height: 1; }
+  .arch-side{ display: grid; gap: 12px; align-content: start; }
+  .side-item{ border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: rgba(255,255,255,.02); }
+  .side-item h4{ margin: 0 0 4px; font-size: 14px; }
+  .side-item p{ margin: 0; font-size: 13px; color: var(--muted); }
+
+  /* ---------- stack ---------- */
+  .stack-grid{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .tech{
+    border: 1px solid var(--line); border-radius: 12px; padding: 18px;
+    background: linear-gradient(160deg, rgba(255,255,255,.04), rgba(255,255,255,.015));
+  }
+  .tech .t-top{ display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .tech h4{ margin: 0; font-size: 14.5px; }
+  .tech .ver{ margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--accent); }
+  .tech p{ margin: 0; font-size: 12.6px; color: var(--muted); line-height: 1.6; }
+
+  /* ---------- quick start ---------- */
+  .start-grid{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .start-item{ border: 1px solid var(--line); border-radius: 12px; padding: 18px; background: rgba(255,255,255,.02); }
+  .start-item .k{ font-family: var(--font-mono); font-size: 11px; color: var(--accent); letter-spacing: 1px; }
+  .start-item h4{ margin: 6px 0 8px; font-size: 14.5px; }
+  .start-item p{ margin: 0; font-size: 13px; color: var(--muted); }
+  .start-item code{
+    font-family: var(--font-mono); font-size: 11.8px; color: #9fe6c5;
+    background: rgba(60,224,164,.08); border-radius: 4px; padding: 1px 5px;
+  }
+
+  /* ---------- roadmap ---------- */
+  .roadmap{ display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .plan{
+    border: 1px solid rgba(242,197,107,.2); border-radius: var(--radius);
+    background: linear-gradient(170deg, rgba(242,197,107,.055), rgba(255,255,255,.015));
+    padding: 26px 24px; display: flex; flex-direction: column;
+  }
+  .plan-head{ display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .plan-head .ico{
+    background: linear-gradient(150deg, rgba(242,197,107,.18), rgba(242,197,107,.05));
+    border-color: rgba(242,197,107,.25); color: var(--amber);
+  }
+  .plan-head h3{ margin: 0; font-size: 18px; }
+  .plan-head .tag{ margin-left: auto; }
+  .plan > p{ margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .plan ul{ list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 9px; }
+  .plan ul li{ display: flex; gap: 9px; font-size: 13.2px; color: #b6cdc4; line-height: 1.6; }
+  .plan ul li::before{ content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--amber); margin-top: 8px; flex: 0 0 5px; opacity: .85; }
+
+  .mock{
+    margin-top: auto; border: 1px solid rgba(150,235,200,.12); border-radius: 12px;
+    background: rgba(4,10,8,.7); overflow: hidden;
+  }
+  .mock-bar{
+    display: flex; align-items: center; gap: 9px; padding: 9px 12px;
+    border-bottom: 1px solid rgba(150,235,200,.09); background: rgba(255,255,255,.025);
+    font-size: 11.5px; color: var(--muted-2);
+  }
+  .mock-bar .mock-title{ font-family: var(--font-mono); }
+  .mock-bar .tag{ margin-left: auto; }
+  .chat{ padding: 14px; display: grid; gap: 10px; }
+  .msg{ font-size: 12.6px; line-height: 1.65; border-radius: 10px; padding: 10px 12px; max-width: 92%; }
+  .msg-user{ justify-self: end; background: rgba(60,224,164,.13); border: 1px solid rgba(60,224,164,.2); color: #d6f0e6; }
+  .msg-ai{ background: rgba(255,255,255,.035); border: 1px solid var(--line); color: #b9d2c8; }
+  .ai-head{ font-size: 11px; color: var(--accent); margin-bottom: 4px; font-weight: 600; }
+  .cites{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .cites span{ font-size: 10.5px; color: var(--muted-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+  .chat-input{
+    display: flex; align-items: center; gap: 8px; margin-top: 2px;
+    border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px;
+    color: var(--muted-2); font-size: 12px;
+  }
+  .chat-input .send{
+    margin-left: auto; font-size: 11px; color: #07251b; background: var(--accent);
+    border-radius: 6px; padding: 2px 9px; font-weight: 600;
+  }
+  .kb{ padding: 12px; display: grid; gap: 8px; }
+  .kb-search{
+    display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted-2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px;
+    background: rgba(255,255,255,.02);
+  }
+  .kb-search .cursor{ width: 1px; height: 12px; background: var(--accent); animation: blink 1.4s steps(1) infinite; }
+  @keyframes blink{ 50%{ opacity: 0; } }
+  .file-row{ display: flex; align-items: center; gap: 9px; padding: 8px 9px; border-radius: 8px; background: rgba(255,255,255,.025); font-size: 11.8px; color: #b5cec4; }
+  .file-row .dot{ width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: 0 0 6px; }
+  .file-row .meta{ margin-left: auto; font-family: var(--font-mono); font-size: 10px; color: var(--muted-2); }
+  .kb-quote{
+    font-size: 11px; color: var(--muted-2); border-left: 2px solid rgba(60,224,164,.3);
+    padding-left: 8px; line-height: 1.6;
+  }
+  .other-plans{ margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .other-plans span{ font-size: 12px; color: var(--muted); border: 1px dashed var(--line-strong); border-radius: 999px; padding: 4px 11px; }
+  .disclaimer{ margin-top: 18px; font-size: 12.5px; color: var(--muted-2); line-height: 1.7; }
+
+  /* ---------- footer ---------- */
+  footer{ border-top: 1px solid rgba(150,235,200,.09); padding: 40px 0 48px; margin-top: 20px; }
+  .foot-grid{ display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: space-between; }
+  .foot-brand p{ margin: 8px 0 0; color: var(--muted-2); font-size: 13px; max-width: 430px; }
+  .foot-meta{ font-size: 12.5px; color: var(--muted-2); text-align: right; line-height: 1.9; }
+  .foot-meta a{ color: var(--muted); border-bottom: 1px dotted rgba(150,235,200,.3); }
+  .foot-meta a:hover{ color: var(--accent); }
+  .foot-bottom{
+    margin-top: 30px; padding-top: 18px;
+    border-top: 1px solid rgba(150,235,200,.08);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 20px; font-size: 12.5px; color: var(--muted-2);
+  }
+  .foot-bottom a{ color: var(--muted-2); transition: color .2s; }
+  .foot-bottom a:hover{ color: var(--accent); }
+
+  /* ---------- reveal ---------- */
+  html.js .reveal{ opacity: 0; transform: translateY(16px); transition: opacity .65s ease, transform .65s ease; }
+  html.js .reveal.in{ opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce){
+    html{ scroll-behavior: auto; }
+    *, *::before, *::after{ animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+    html.js .reveal{ opacity: 1; transform: none; }
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 1080px){
+    .nav-ver{ display: none; }
+  }
+  @media (max-width: 1040px){
+    .hero-grid{ grid-template-columns: 1fr; gap: 40px; }
+    .hero-lead{ max-width: 680px; }
+    .cards{ grid-template-columns: repeat(2, 1fr); }
+    .stack-grid{ grid-template-columns: repeat(3, 1fr); }
+    .split, .split-arch{ grid-template-columns: 1fr; gap: 32px; }
+    .flow{ grid-template-columns: repeat(2, 1fr); }
+    .step:nth-child(2)::after{ display: none; }
+    .roadmap{ grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px){
+    .nav-inner{ padding: 12px 18px; gap: 14px; }
+    .nav-links{ flex: 1; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .nav-links::-webkit-scrollbar{ display: none; }
+    .nav-links a{ white-space: nowrap; padding: 6px 10px; font-size: 13px; }
+    .nav-ver{ display: none; }
+    .repo-trigger{ padding: 7px 9px; }
+    .repo-trigger .repo-label, .repo-trigger .chev{ display: none; }
+    .repo-dropdown{ width: 238px; }
+    .brand small{ display: none; }
+    .hero{ padding: 52px 0 40px; }
+    .stats{ grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(2){ border-right: 0; }
+    .stat:nth-child(1), .stat:nth-child(2){ border-bottom: 1px solid rgba(150,235,200,.08); }
+    .section{ padding: 64px 0; }
+    .cards{ grid-template-columns: 1fr; }
+    .security-grid{ grid-template-columns: 1fr; }
+    .stack-grid{ grid-template-columns: repeat(2, 1fr); }
+    .start-grid{ grid-template-columns: 1fr; }
+    .flow{ grid-template-columns: 1fr; }
+    .step::after{ display: none !important; }
+    .foot-meta{ text-align: left; }
+    .foot-bottom{ flex-direction: column; align-items: flex-start; gap: 6px; }
+  }
+  @media (max-width: 480px){
+    .wrap{ padding: 0 18px; }
+    .stack-grid{ grid-template-columns: 1fr; }
+    .chips .chip{ font-size: 11px; }
+    .terminal pre{ font-size: 11px; }
+    .btn{ width: 100%; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="糯草 NuoCao 首页">
+      <span class="brand-mark" aria-hidden="true">N</span>
+      <span>糯草 <small>NuoCao</small></span>
+    </a>
+    <nav class="nav-links" aria-label="页面导航">
+      <a href="#features">框架特色</a>
+      <a href="#tenant">多租户</a>
+      <a href="#security">安全能力</a>
+      <a href="#architecture">架构</a>
+      <a href="#stack">技术栈</a>
+      <a href="#roadmap">路线图</a>
+    </nav>
+
+    <div class="repo-menu">
+      <button class="repo-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="repoDropdown" aria-label="代码仓库与演示">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 3.1-2.8 4.4-6 4.4H6"/></svg>
+        <span class="repo-label">代码仓库</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="repo-dropdown" id="repoDropdown" role="menu" aria-label="代码仓库与演示链接">
+        <a class="repo-item" role="menuitem" href="https://github.com/yuleigit/NuoCao-Server" target="_blank" rel="noopener noreferrer">
+          <span class="repo-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+          </span>
+          <span class="repo-text"><b>GitHub</b><small>NuoCao-Server</small></span>
+          <svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/></svg>
+        </a>
+        <a class="repo-item" role="menuitem" href="https://gitee.com/yulei6/nuo-cao-server" target="_blank" rel="noopener noreferrer">
+          <span class="repo-ico repo-gitee" aria-hidden="true">G</span>
+          <span class="repo-text"><b>Gitee</b><small>NuoCao-Server</small></span>
+          <svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/></svg>
+        </a>
+        <div class="repo-sep" role="separator"></div>
+        <a class="repo-item" role="menuitem" href="http://demo.nuocao.com" target="_blank" rel="noopener noreferrer">
+          <span class="repo-ico repo-demo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5v-7z"/></svg>
+          </span>
+          <span class="repo-text"><b>在线演示</b><small>demo.nuocao.com</small></span>
+          <svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <span class="nav-ver">v1.0.0 · MIT</span>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <span class="eyebrow"><i></i>Java 17 · Solon · 插件化后台框架</span>
+          <h1>糯草，<br><span class="grad">多租户安全底座</span></h1>
+          <ul class="highlights" aria-label="核心能力">
+            <li>多租户隔离</li>
+            <li>授权维度可扩展</li>
+            <li>国密 SM2 / SM4</li>
+            <li>2FA 双重验证</li>
+            <li class="hl-plan">AI 助手 · 规划中</li>
+          </ul>
+          <p class="hero-lead">
+            基于 <strong>Java 17 + Solon</strong> 的后台管理框架。以多租户、可扩展授权、国密加密与双重验证为基础，代码生成、实时通信等模块可按需取用；AI 助手与知识库已列入规划。
+          </p>
+          <div class="cta">
+            <a class="btn btn-primary" href="#features">查看框架特色
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+            <a class="btn btn-ghost" href="#stack">技术栈与环境</a>
+            <a class="btn btn-ghost" href="http://demo.nuocao.com" target="_blank" rel="noopener noreferrer">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5v-7z"/></svg>
+              在线演示
+            </a>
+          </div>
+          <div class="chips" aria-label="技术标签">
+            <span class="chip"><b>Java 17</b></span>
+            <span class="chip"><b>Solon</b> 4.1</span>
+            <span class="chip"><b>Sa-Token</b></span>
+            <span class="chip"><b>MyBatis-Flex</b></span>
+            <span class="chip"><b>Vue 3</b> + Element Plus</span>
+            <span class="chip"><b>MySQL</b> 5.7 · Redis</span>
+          </div>
+        </div>
+
+        <div class="terminal" aria-label="启动日志示例">
+          <div class="terminal-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="terminal-title">nuocao-server · 启动示例</span>
+          </div>
+<pre><span class="p">$</span> java -jar nuocao-server-1.0.0.jar
+
+  <span class="g">NuoCao</span>  v1.0.0
+  solon.env : local
+  server    : 0.0.0.0:8098
+
+<span class="c">[INFO]</span> Sa-Token 会话存储已加载
+<span class="c">[INFO]</span> MyBatis-Flex 数据源已配置
+<span class="g">\(^o^)/  N-WS 已启动  端点: default=/ws  demo=/ws/demo</span>
+
+<span class="c"># 接口文档: http://localhost:8098/doc.html</span>
+<span class="y"># 默认端口 8098，可按环境覆盖</span></pre>
+        </div>
+      </div>
+
+      <div class="stats reveal" aria-label="框架能力概览">
+        <div class="stat"><b>5</b><span>业务插件（auth / sys / dev / gen / ws）</span></div>
+        <div class="stat"><b>2</b><span>权限模型（功能权限 + 数据权限）</span></div>
+        <div class="stat"><b>3</b><span>2FA 策略（关闭 / 可选 / 强制）</span></div>
+        <div class="stat"><b>4</b><span>文件存储引擎可选</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="divider"></div></div>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow"><i></i>Framework Features</span>
+        <h2>围绕后台系统的<span class="grad">常见底座能力</span></h2>
+        <p>不追求大而全，而是把多租户、认证、权限、生成器、实时通信等基础能力做成可插拔模块，减少重复搭建。</p>
+      </div>
+
+      <div class="cards">
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6M9 10h.01M15 10h.01M9 13.5h.01M15 13.5h.01"/></svg></span>
+            <h3>多租户隔离</h3>
+          </div>
+          <p>账号与租户用户分离，同一账号可在多个租户间切换；提供租户总开关、忽略表与忽略路径配置，便于在单租户与多租户模式间取舍。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10.5 11V9.5a1.5 1.5 0 013 0V11"/></svg></span>
+            <h3>国密加密</h3>
+          </div>
+          <p>登录密码可由前端使用 SM2 公钥加密后再传输；SM4 用于对称加密与敏感字段加密存储，前后端密钥配置保持一致。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4"/><path d="M11 11l8 8M16 16l2-2M18 18l2-2"/></svg></span>
+            <h3>权限可扩展</h3>
+          </div>
+          <p>功能权限（菜单、按钮、接口）与数据权限分层管理。基于用户身份服务，可扩展角色、组织、岗位、个人等授权维度，新增方式无需侵入核心逻辑。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></span>
+            <h3>双重验证（2FA）</h3>
+          </div>
+          <p>基于 TOTP 的动态码二次验证，校验通过后才签发 token；提供关闭、可选、强制三档策略，并记录绑定与验证事件。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/></svg></span>
+            <h3>代码生成器</h3>
+          </div>
+          <p>从数据库表结构生成 Entity、Controller、Service、Mapper、前端页面与菜单 SQL；支持在线预览、打包下载或生成到本地项目目录。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-6M8.5 16.5L12 20l3.5-3.5"/><path d="M5 12a7 7 0 1114 0"/><path d="M2 9a11 11 0 0120 0"/></svg></span>
+            <h3>WebSocket 通信</h3>
+          </div>
+          <p>监听器继承基类并标注组件即可注册；统一报文外壳按 type 分发，支持端点隔离、单连接/按用户/按端类型下发，以及 Redis 多节点投递。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/><path d="M9 19h6"/></svg></span>
+            <h3>站内信与 SSE</h3>
+          </div>
+          <p>提供消息发送、接收人管理、已读未读与消息详情；配套 SSE 连接，可用于向在线客户端推送消息与提醒。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+            <h3>插件化分层</h3>
+          </div>
+          <p>auth / sys / dev / gen / ws 插件与各自 API 层解耦，模块间通过 API 调用协作；可按项目需要引入、裁剪或独立二开。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 4 5.6 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.6-4-9s1.5-6.5 4-9z"/></svg></span>
+            <h3>多语言</h3>
+          </div>
+          <p>通过请求头 Language 切换语言，默认中文；校验注解无需编写 message，即可返回当前语言的属性名提示。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/><path d="M3 10h18"/></svg></span>
+            <h3>文件存储</h3>
+          </div>
+          <p>文件上传与下载可按引擎切换，内置本地存储、MinIO、阿里云 OSS、腾讯云 COS 四种实现，业务侧无需改动调用方式。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-8 8H7l-4 3V12a8 8 0 018-8h2a8 8 0 018 8z"/><path d="M8 11h8M8 15h5"/></svg></span>
+            <h3>短信与邮件</h3>
+          </div>
+          <p>短信模板、发送与日志记录按场景配置；提供邮件发送接口，可作为验证码、通知等业务消息的出口。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/></svg></span>
+            <h3>运维支撑</h3>
+          </div>
+          <p>操作日志与访问日志、图表统计、Knife4j 接口文档、动态数据源，以及 ip2region 离线 IP 归属地库，便于日常排查。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
+            <h3>GraalVM 原生镜像</h3>
+            <span class="tag tag-opt">可选</span>
+          </div>
+          <p>工程提供 native 构建配置，可将服务编译为单文件可执行程序；已针对反射、AWT 依赖等原生环境限制做适配说明。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg></span>
+            <h3>登录方式</h3>
+          </div>
+          <p>支持图形验证码、手机验证码登录、账号注册与手机找回密码；图形验证码采用纯 Java 实现，避免原生镜像下的 AWT 依赖问题。</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg></span>
+            <h3>系统管理</h3>
+          </div>
+          <p>用户、角色、菜单、组织架构、账号、租户与租户套餐、数据范围等模块均已提供，菜单与按钮权限贯穿前后端。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- TENANT -->
+  <section class="section" id="tenant" style="background: linear-gradient(180deg, rgba(255,255,255,.014), transparent 60%);">
+    <div class="wrap">
+      <div class="split">
+        <div class="reveal">
+          <span class="eyebrow"><i></i>Multi-Tenant</span>
+          <h2>账号与租户用户<span class="grad">分开建模</span></h2>
+          <p style="color:var(--muted); margin:0;">登录身份（account）与租户内身份（user）解耦，同一个账号可关联多个租户，进入系统后再选择或切换当前租户。租户隔离由数据访问层统一处理，业务代码无需重复拼接租户条件。</p>
+
+          <div class="identity" aria-label="账号与租户用户关系示意">
+            <div class="identity-label">身份关系示意</div>
+            <div class="identity-row">
+              <div class="node">登录账号 account<small>手机号 / 密码 / 2FA</small></div>
+              <span class="identity-arrow" aria-hidden="true">→</span>
+              <div class="identity-targets">
+                <div class="node node-out">租户 A · 用户 user<small>角色 / 组织 / 数据范围</small></div>
+                <div class="node node-out">租户 B · 用户 user<small>角色 / 组织 / 数据范围</small></div>
+              </div>
+            </div>
+            <div class="identity-note">一个账号可在多个租户中拥有不同身份与权限</div>
+          </div>
+
+          <ul class="checks">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span><b>租户总开关</b>：通过 <code style="font-family:var(--font-mono);font-size:12px;color:#9fe6c5">tenant.enable</code> 控制是否启用多租户隔离。</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span><b>忽略规则集中配置</b>：不参与隔离的表、无需租户校验的路径统一维护，减少散落判断。</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span><b>租户套餐</b>：按套餐为租户分配可用功能，配合租户管理使用。</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span><b>两种模式可取舍</b>：account 与 user 表冗余存储密码字段，便于单租户/多租户两种形态快速二开，可按实际需要梳理删除。</span></li>
+          </ul>
+        </div>
+
+        <div class="reveal">
+          <div class="code">
+            <div class="code-bar">
+              <span class="name">app.yml</span>
+              <button class="copy" type="button" data-copy>复制</button>
+            </div>
+<pre><span class="k">tenant</span>:
+  <span class="k">enable</span>: <span class="n">true</span>          <span class="cm"># 多租户总开关</span>
+  <span class="k">table-ignore</span>:         <span class="cm"># 不参与租户隔离的表</span>
+    - dev_dict
+    - dev_config
+    - sys_tenant
+    - sys_tenant_plan
+  <span class="k">path-ignore</span>:          <span class="cm"># 无需租户校验的路径</span>
+    - /
+    - /auth/account/**
+    - /auth/captcha
+    - /doc.html</pre>
+          </div>
+
+          <div class="code" style="margin-top:16px;">
+            <div class="code-bar">
+              <span class="name">权限扩展示意</span>
+              <button class="copy" type="button" data-copy>复制</button>
+            </div>
+<pre><span class="cm">// 功能权限：菜单、按钮、接口</span>
+SysUserPermissionService
+
+<span class="cm">// 数据权限：数据范围</span>
+SysDataScopeService
+
+<span class="cm">// 均基于用户身份服务扩展，</span>
+<span class="cm">// 可按角色 / 组织 / 岗位 / 个人等维度实现</span>
+SysUserIdentityService</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECURITY -->
+  <section class="section" id="security">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow"><i></i>Security</span>
+        <h2>把安全相关能力<span class="grad">放进基础流程</span></h2>
+        <p>从密码传输、验证码、动态码到审计记录，框架提供可配置的实现方式。具体安全强度仍需结合部署环境、密钥管理与运维规范评估。</p>
+      </div>
+
+      <div class="flow reveal" aria-label="登录验证流程示意">
+        <div class="step">
+          <span class="num">01</span>
+          <h4>前置校验</h4>
+          <p>图形验证码或手机验证码，配合场景控制，降低自动化尝试成本。</p>
+        </div>
+        <div class="step">
+          <span class="num">02</span>
+          <h4>密码加密传输</h4>
+          <p>前端使用 SM2 公钥加密登录密码，后端私钥解密，减少明文过网。</p>
+        </div>
+        <div class="step">
+          <span class="num">03</span>
+          <h4>动态码校验</h4>
+          <p>策略开启时，账号密码通过后再校验 TOTP 动态码，未绑定可按引导绑定。</p>
+        </div>
+        <div class="step">
+          <span class="num">04</span>
+          <h4>签发 token</h4>
+          <p>动态码验证成功后才签发 token，避免“密码正确即登录”的单点风险。</p>
+        </div>
+      </div>
+
+      <div class="security-grid">
+        <div class="mini reveal">
+          <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>国密算法</h4>
+          <p>SM2 用于登录密码等敏感数据的非对称加密，SM4 用于对称加密与敏感字段存储。密钥集中配置，生产环境建议通过独立配置文件或环境变量覆盖示例密钥。</p>
+        </div>
+        <div class="mini reveal">
+          <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>2FA 细节</h4>
+          <p>支持 <code>0</code> 关闭、<code>1</code> 可选、<code>2</code> 强制三档策略；种子使用 AES-256-GCM 信封加密落库，动态码有效期 30 秒，连续失败触发锁定，操作写入 <code>sys_mfa_event</code> 审计事件。</p>
+        </div>
+        <div class="mini reveal">
+          <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>审计与运维</h4>
+          <p>绑定管理支持重置失败次数、解锁、失效与删除绑定；登录、验证、绑定等关键操作留痕，便于按权限码 <code>sys:mfa:*</code> 分配与查询。</p>
+        </div>
+      </div>
+
+      <p class="note reveal">说明：安全能力需要在正确配置与合理运维的前提下使用。生产部署时应替换示例密钥、限制接口文档访问、按最小权限分配账号，并结合实际业务做安全评估。</p>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE -->
+  <section class="section" id="architecture" style="background: linear-gradient(180deg, rgba(255,255,255,.014), transparent 60%);">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow"><i></i>Architecture</span>
+        <h2>分层 + 插件化，<span class="grad">模块之间用 API 解耦</span></h2>
+        <p>业务模块按插件拆分，插件之间不直接依赖实现，而是通过对应的 API 层调用。需要裁剪时，移除插件依赖即可，核心层不必改动。</p>
+      </div>
+
+      <div class="split split-arch">
+        <div class="arch reveal" aria-label="框架分层结构示意">
+          <div class="layer">
+            <div class="layer-label">Access · 客户端</div>
+            <div class="layer-items">
+              <span class="mod mod-neutral">Vue 3 + Element Plus 管理端</span>
+              <span class="mod mod-neutral">移动端 / 其他客户端</span>
+              <span class="mod mod-neutral">接口调用</span>
+            </div>
+          </div>
+          <div class="arch-arrow" aria-hidden="true">↓</div>
+          <div class="layer">
+            <div class="layer-label">Gateway · 接入与治理</div>
+            <div class="layer-items">
+              <span class="mod">身份认证 Sa-Token</span>
+              <span class="mod">国密 SM2 / SM4</span>
+              <span class="mod">租户上下文</span>
+              <span class="mod">多语言</span>
+              <span class="mod">参数校验</span>
+            </div>
+          </div>
+          <div class="arch-arrow" aria-hidden="true">↓</div>
+          <div class="layer">
+            <div class="layer-label">Plugin · 业务插件</div>
+            <div class="layer-items">
+              <span class="mod">auth 认证门面<small>登录 / 验证码 / 场景</small></span>
+              <span class="mod">sys 系统管理<small>用户 / 角色 / 菜单 / 租户</small></span>
+              <span class="mod">dev 开发支撑<small>字典 / 配置 / 文件 / 日志 / 消息</small></span>
+              <span class="mod">gen 代码生成<small>表管理 / 模板渲染</small></span>
+              <span class="mod">ws 实时通信<small>监听器 / 端点 / 下发</small></span>
+            </div>
+          </div>
+          <div class="arch-arrow" aria-hidden="true">↓</div>
+          <div class="layer">
+            <div class="layer-label">API · 模块解耦层</div>
+            <div class="layer-items">
+              <span class="mod mod-blue">nuocao-plugin-auth-api</span>
+              <span class="mod mod-blue">nuocao-plugin-sys-api</span>
+              <span class="mod mod-blue">nuocao-plugin-dev-api</span>
+              <span class="mod mod-blue">nuocao-plugin-gen-api</span>
+            </div>
+          </div>
+          <div class="arch-arrow" aria-hidden="true">↓</div>
+          <div class="layer">
+            <div class="layer-label">Infrastructure · 数据与基础设施</div>
+            <div class="layer-items">
+              <span class="mod mod-neutral">MySQL 5.7</span>
+              <span class="mod mod-neutral">Redis / Redisson</span>
+              <span class="mod mod-neutral">文件存储</span>
+              <span class="mod mod-neutral">WebSocket</span>
+              <span class="mod mod-neutral">IP 归属地离线库</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="arch-side reveal">
+          <div class="side-item">
+            <h4>nuocao-common</h4>
+            <p>基础配置、通用工具、统一返回与异常、多语言资源等公共能力。</p>
+          </div>
+          <div class="side-item">
+            <h4>nuocao-data-access</h4>
+            <p>多租户拦截、租户上下文与数据权限切面，集中处理数据访问层的横切逻辑。</p>
+          </div>
+          <div class="side-item">
+            <h4>nuocao-websocket</h4>
+            <p>监听器自动注册、报文解析与分发、Sa-Token 鉴权、心跳与多节点下发。</p>
+          </div>
+          <div class="side-item">
+            <h4>nuocao-server</h4>
+            <p>启动模块，按需引入插件依赖，提供 HTTP、WebSocket 与应用入口。</p>
+          </div>
+          <div class="side-item">
+            <h4>前端仓库</h4>
+            <p>element-plus-admin-mini 的 nuocao 分支，独立维护与启动。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STACK -->
+  <section class="section" id="stack">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow"><i></i>Tech Stack</span>
+        <h2>以 Java 生态为主的<span class="grad">轻量组合</span></h2>
+        <p>后端基于 Solon 运行时与 Sa-Token 鉴权，数据层使用 MyBatis-Flex；前端为 Vue 3 + Element Plus，前后端分仓维护。</p>
+      </div>
+
+      <div class="stack-grid">
+        <div class="tech reveal">
+          <div class="t-top"><h4>Java</h4><span class="ver">17 LTS</span></div>
+          <p>运行环境推荐 JDK 17；源码编译目标为 14，可运行于更新的 LTS 版本。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>Solon</h4><span class="ver">4.1.1</span></div>
+          <p>轻量 Java 应用框架，提供 Web、IoC、AOP、序列化与 WebSocket 支持。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>Sa-Token</h4><span class="ver">1.46.0</span></div>
+          <p>认证授权框架，用于登录态、权限码校验、会话与踢人下线等场景。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>MyBatis-Flex</h4><span class="ver">1.11.8</span></div>
+          <p>数据访问框架，配合分页、条件构造与多数据源配置使用。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>MySQL</h4><span class="ver">5.7</span></div>
+          <p>默认数据库，字符集 utf8mb4；驱动向下兼容 5.7，其他数据库依赖可按需开启。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>Redis</h4><span class="ver">5.0+</span></div>
+          <p>缓存、Sa-Token 会话存储与 WebSocket 多节点消息投递。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>Vue 3</h4><span class="ver">Element Plus</span></div>
+          <p>独立前端仓库，基于 element-plus-admin-mini 的 nuocao 分支。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>WebSocket</h4><span class="ver">Solon</span></div>
+          <p>统一报文协议、端点隔离、心跳检测，可选 Redis 多节点下发。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>Beetl</h4><span class="ver">3.20</span></div>
+          <p>代码生成模板引擎，维护 Java、Web 与 SQL 模板。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>Knife4j</h4><span class="ver">OpenAPI</span></div>
+          <p>接口文档界面，便于联调与查阅；生产环境建议开启访问认证。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>ip2region</h4><span class="ver">3.3.7</span></div>
+          <p>离线 IP 归属地查询库，支持 v4 / v6 数据文件与多种缓存策略。</p>
+        </div>
+        <div class="tech reveal">
+          <div class="t-top"><h4>GraalVM</h4><span class="ver">Native</span></div>
+          <p>可选构建方式，工程提供 native profile 与相关适配说明。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUICK START -->
+  <section class="section" id="start" style="padding-top:0;">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow"><i></i>Quick Start</span>
+        <h2>准备环境，<span class="grad">三步启动后端</span></h2>
+        <p>需要 JDK 17、Maven、MySQL 5.7 与 Redis。数据库脚本、连接配置与端口均可在仓库中找到对应说明。</p>
+      </div>
+
+      <div class="start-grid">
+        <div class="start-item reveal">
+          <span class="k">STEP 01</span>
+          <h4>初始化数据库</h4>
+          <p>创建 <code>utf8mb4</code> 数据库，并导入仓库提供的建表与基础数据脚本。</p>
+        </div>
+        <div class="start-item reveal">
+          <span class="k">STEP 02</span>
+          <h4>修改本地配置</h4>
+          <p>在 <code>app-local.yml</code> 中填写 MySQL 与 Redis 连接信息，按需调整端口与租户开关。</p>
+        </div>
+        <div class="start-item reveal">
+          <span class="k">STEP 03</span>
+          <h4>构建并启动</h4>
+          <p>执行 Maven 打包后运行 jar，默认访问 <code>http://localhost:8098</code>。</p>
+        </div>
+      </div>
+
+      <div class="code reveal" style="margin-top:16px;">
+        <div class="code-bar">
+          <span class="name">terminal</span>
+          <button class="copy" type="button" data-copy>复制</button>
+        </div>
+<pre><span class="cm"># 1. 创建数据库</span>
+CREATE DATABASE `nuocao` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+
+<span class="cm"># 2. 修改连接配置</span>
+nuocao-server/src/main/resources/app-local.yml
+
+<span class="cm"># 3. 构建并启动</span>
+mvn clean package -DskipTests
+java -jar nuocao-server/target/nuocao-server-1.0.0.jar
+
+<span class="cm"># 前端为独立仓库，按说明安装依赖并启动</span>
+<span class="cm"># element-plus-admin-mini（nuocao 分支）</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROADMAP -->
+  <section class="section" id="roadmap" style="background: linear-gradient(180deg, rgba(242,197,107,.03), transparent 62%);">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow" style="color:var(--amber); background:var(--amber-soft); border-color:rgba(242,197,107,.24);"><i style="background:var(--amber); box-shadow:0 0 10px var(--amber);"></i>Roadmap · 规划中</span>
+        <h2>下一步：<span class="grad">AI 助手与知识库</span></h2>
+        <p>以下为规划中的功能方向与界面示意，尚未作为已交付能力提供。设计上会优先复用框架现有的租户、权限、消息与文件存储能力。</p>
+      </div>
+
+      <div class="roadmap">
+        <article class="plan reveal">
+          <div class="plan-head">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg></span>
+            <h3>AI 助手</h3>
+            <span class="tag tag-plan">规划中</span>
+          </div>
+          <p>在管理端内提供对话入口，结合当前登录身份与数据权限，辅助查询、汇总与操作引导。</p>
+          <ul>
+            <li>按租户与角色隔离会话上下文，沿用现有登录态</li>
+            <li>复用 WebSocket / SSE 通道，设计为流式回复</li>
+            <li>工具调用对接现有业务接口，并按权限码控制可用范围</li>
+            <li>会话与调用记录纳入审计日志体系</li>
+          </ul>
+          <div class="mock" aria-label="AI 助手界面示意">
+            <div class="mock-bar">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mock-title">AI 助手 · 界面示意</span>
+              <span class="tag tag-plan">规划中</span>
+            </div>
+            <div class="chat">
+              <div class="msg msg-user">汇总本周新增用户，并按组织分布展示。</div>
+              <div class="msg msg-ai">
+                <div class="ai-head">AI 助手</div>
+                已基于当前租户与你的数据范围生成汇总：本周新增用户 128 位，分布在 6 个组织，其中研发中心占比较高。
+                <div class="cites"><span>引用 · 用户管理</span><span>引用 · 组织架构</span></div>
+              </div>
+              <div class="chat-input"><span>继续提问…</span><span class="send">发送</span></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="plan reveal">
+          <div class="plan-head">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1z"/><path d="M12 6v14"/></svg></span>
+            <h3>知识库</h3>
+            <span class="tag tag-plan">规划中</span>
+          </div>
+          <p>面向系统文档与业务资料的知识管理入口，计划与 AI 助手联动，提供带权限校验的检索与引用。</p>
+          <ul>
+            <li>文档上传复用现有文件存储引擎</li>
+            <li>知识库按租户隔离，访问控制沿用菜单与按钮权限</li>
+            <li>计划支持文档解析、切片与检索增强</li>
+            <li>回答附引用来源，并在检索时校验访问权限</li>
+          </ul>
+          <div class="mock" aria-label="知识库界面示意">
+            <div class="mock-bar">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mock-title">知识库 · 界面示意</span>
+              <span class="tag tag-plan">规划中</span>
+            </div>
+            <div class="kb">
+              <div class="kb-search"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>搜索知识库内容</span><span class="cursor" aria-hidden="true"></span></div>
+              <div class="file-row"><span class="dot" aria-hidden="true"></span>部署与配置说明.md<span class="meta">已解析</span></div>
+              <div class="file-row"><span class="dot" aria-hidden="true"></span>接口对接规范.pdf<span class="meta">已解析</span></div>
+              <div class="file-row"><span class="dot" aria-hidden="true"></span>权限模型设计.docx<span class="meta">已解析</span></div>
+              <div class="kb-quote">检索结果将标注来源文档与段落，并仅返回当前账号有权访问的内容。</div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="other-plans reveal">
+        <span>字段颗粒度权限</span>
+        <span>MQ 服务抽象（Redis / RocketMQ）</span>
+        <span>更多数据库适配</span>
+      </div>
+
+      <p class="disclaimer reveal">以上规划中的功能、界面与实现范围可能在开发过程中调整，正式能力、开放方式与发布时间以对应版本的代码和文档为准。界面示意仅用于表达设计方向，不代表最终效果。</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">N</span>
+          <span>糯草 <small>NuoCao</small></span>
+        </a>
+        <p>基于 Java + Solon 的插件化多租户后台管理框架，按 MIT License 发布。页面内容用于介绍框架能力，具体以代码仓库与文档为准。演示环境仅供功能体验，数据可能定期重置。</p>
+      </div>
+      <div class="foot-meta">
+        <div>在线演示：<a href="http://demo.nuocao.com" target="_blank" rel="noopener noreferrer">demo.nuocao.com</a></div>
+        <div>代码仓库：<a href="https://gitee.com/yulei6/nuo-cao-server" target="_blank" rel="noopener noreferrer">Gitee</a> · <a href="https://github.com/yuleigit/NuoCao-Server" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+        <div>前端：<a href="https://github.com/admin-mini/element-plus-admin-mini/tree/nuocao" target="_blank" rel="noopener noreferrer">element-plus-admin-mini（nuocao 分支）</a></div>
+        <div>接口文档：<span style="font-family:var(--font-mono)">/doc.html</span> · 默认端口 8098</div>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>MIT License · Copyright © 2026 酱包</span>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">津ICP备2026018455号</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  document.documentElement.classList.add('js');
+
+  (function () {
+    var menu = document.querySelector('.repo-menu');
+    if (!menu) return;
+    var trigger = menu.querySelector('.repo-trigger');
+    var panel = menu.querySelector('.repo-dropdown');
+    var items = Array.prototype.slice.call(panel.querySelectorAll('a'));
+
+    function setOpen(open) {
+      menu.classList.toggle('open', open);
+      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    trigger.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setOpen(!menu.classList.contains('open'));
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!menu.contains(e.target)) setOpen(false);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && menu.classList.contains('open')) {
+        setOpen(false);
+        trigger.focus();
+      }
+    });
+
+    trigger.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setOpen(true);
+        if (items[0]) items[0].focus();
+      }
+    });
+
+    items.forEach(function (item, i) {
+      item.addEventListener('click', function () { setOpen(false); });
+      item.addEventListener('keydown', function (e) {
+        var next = null;
+        if (e.key === 'ArrowDown') next = items[(i + 1) % items.length];
+        if (e.key === 'ArrowUp') next = items[(i - 1 + items.length) % items.length];
+        if (next) {
+          e.preventDefault();
+          next.focus();
+        }
+      });
+    });
+  })();
+
+  (function () {
+    var revealEls = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) {
+      revealEls.forEach(function (el) { el.classList.add('in'); });
+      return;
+    }
+    var revealObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    revealEls.forEach(function (el) { revealObserver.observe(el); });
+
+    var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
+    var sections = links
+      .map(function (link) {
+        var id = link.getAttribute('href').slice(1);
+        var el = document.getElementById(id);
+        return el ? { id: id, el: el, link: link } : null;
+      })
+      .filter(Boolean);
+
+    var navObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        links.forEach(function (l) { l.classList.remove('active'); });
+        var hit = sections.find(function (s) { return s.el === entry.target; });
+        if (hit) hit.link.classList.add('active');
+      });
+    }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+    sections.forEach(function (s) { navObserver.observe(s.el); });
+  })();
+
+  (function () {
+    function fallbackCopy(text) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var box = btn.closest('.code');
+        if (!box) return;
+        var pre = box.querySelector('pre');
+        if (!pre) return;
+        var text = pre.innerText;
+        var done = function (ok) {
+          var original = '复制';
+          btn.textContent = ok ? '已复制' : '复制失败';
+          setTimeout(function () { btn.textContent = original; }, 1600);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
+        } else {
+          done(fallbackCopy(text));
+        }
+      });
+    });
+  })();
+</script>
+</body>
+</html>
